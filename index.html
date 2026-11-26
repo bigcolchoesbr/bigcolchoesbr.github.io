@@ -1984,8 +1984,8 @@ function anProdVenda(v){
 function estAnalise(){
   const hoje=today(),lim=(()=>{const d=new Date(hoje+'T12:00:00');d.setDate(d.getDate()-7);return d.toISOString().slice(0,10);})();
   const abertos=S.pedidos.filter(p=>!stEntregue(p.status)&&!stCancel(p.status)&&!p.chegada);
-  const atrasados=abertos.filter(p=>p.prog&&p.prog<lim);
-  const ped=abertos.filter(p=>F.anAtr||!(p.prog&&p.prog<lim)).sort((a,b)=>((a.prog||'9999')<(b.prog||'9999')?-1:(a.prog||'9999')>(b.prog||'9999')?1:(a.data<b.data?-1:1)));
+  const atrasados=abertos.filter(p=>p.prog&&p.prog<hoje);
+  const ped=abertos.slice().sort((a,b)=>((a.prog||'9999')<(b.prog||'9999')?-1:(a.prog||'9999')>(b.prog||'9999')?1:(a.data<b.data?-1:1)));
   const pend=S.vendas.filter(v=>(v.sit==='fornecedor'||v.sit==='posterior')&&!v.brinde||((v.sit==='fornecedor'||v.sit==='posterior')&&v.brinde)).sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
   const M=new Map(),get=pid=>{if(!M.has(pid)){const p=byId('produtos',pid);M.set(pid,{p,loja:Math.max(0,p?estQtd(p):0),cheg:[],vend:[],alocLoja:[]});}return M.get(pid);};
   const semCad=[];
@@ -2011,8 +2011,7 @@ function vEstAnalise(){
     +card('Já vendidas, falta entregar',nbr(vend,0),nbr(new Set(A.pend.map(v=>tc(v.cliente))).size,0)+' cliente(s) esperando')
     +card('Chegam livres para venda',nbr(livres,0),'das '+nbr(chegTot,0)+' a caminho, '+nbr(vendCheg,0)+' já têm dono')
     +card('Vendidas sem pedido',nbr(falt,0),falt?'<b style="color:var(--bad)">precisa fazer pedido</b>':'tudo coberto')+'</div>';
-  if(A.atrasados.length)h+='<div class="note" style="border-left:3px solid var(--warn);padding-left:10px"><b>'+nbr(A.atrasados.length,0)+' pedido(s) com programação de mais de 7 dias atrás</b> e que ainda não foram marcados como chegados: '+A.atrasados.map(P=>esc(P.numero)+' ('+dte(P.prog)+')').join(', ')+'. '+(F.anAtr?'Eles <b>estão entrando</b> na conta.':'Eles <b>ficaram fora</b> da conta, porque provavelmente já chegaram.')+' Para acertar, abra o pedido em Pedidos Ortobom e use “Chegou: dar entrada no estoque” ou mude o status para Entregue.</div>'
-    +'<div class="chips"><button type="button" class="chip'+(F.anAtr?' on':'')+'" data-anatr="1">Contar esses pedidos atrasados</button></div>';
+  if(A.atrasados.length)h+='<div class="note" style="border-left:3px solid var(--warn);padding-left:10px"><b>Programação já passou</b> e ainda não chegaram: '+A.atrasados.map(P=>esc(P.numero)+' (prog. '+dte(P.prog)+')').join(', ')+'. Eles continuam contando como <b>a caminho</b>. Quando chegarem, use “Chegou: dar entrada no estoque” em Pedidos Ortobom.</div>';
   h+='<h2>Por produto</h2>'+tbl([{h:'Produto',f:r=>'<b>'+esc(up(r.p.nome))+'</b>'},{h:'Medida',f:r=>'<span style="white-space:nowrap">'+esc(medida(r.p))+'</span>'},
     {h:'Na loja',r:1,f:r=>nbr(r.loja,0)},
     {h:'A caminho',f:r=>r.chegTot?'<b>'+nbr(r.chegTot,0)+'</b><br><small style="color:var(--mu)">'+r.cheg.map(c=>nbr(c.q,0)+' no '+pedNome(c.P)).join('<br>')+'</small>':'<small style="color:var(--mu)">—</small>'},
