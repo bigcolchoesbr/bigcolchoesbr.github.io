@@ -1284,7 +1284,7 @@ function saleHtml(E){
      +'<label class="f">Preço a usar'+sel2([['','Manual'],['tabela','Tabela'],['cartao','Cartão'],['avista','À vista']],it.tp,'data-f="tp"'+(it.brinde?' disabled':''))+'</label>'
      +'<label class="f">Preço unitário (R$)<input data-f="preco" type="number" min="0" step="0.01" value="'+(it.brinde?'0.00':(it.preco?Number(it.preco).toFixed(2):''))+'"'+(it.brinde?' disabled':'')+'></label>'
      +'<label class="f">Custo unitário (R$) · do cadastro<input data-f="custo" type="number" readonly tabindex="-1" title="O custo vem do cadastro do produto. Para mudar, use Cadastro → Custos e preços." style="background:'+TCV('track')+';color:var(--mu);cursor:not-allowed" value="'+(it.custo?Number(it.custo).toFixed(2):'')+'"></label>'
-     +'<label class="f full">Situação deste produto'+sel2(SIT.map(x=>[x[0],x[1]]),it.sit||'','data-f="sit"')+'</label>'
+     +'<label class="f full">Situação deste produto'+sel2(SIT.map(x=>[x[0],x[1]]),it.sit||'','data-f="sit"')+'</label><div data-dispo style="grid-column:1/-1;margin-top:-4px"></div>'
      +'<label class="f full chk"><input type="checkbox" data-f="brinde"'+(it.brinde?' checked':'')+'> 🎁 Brinde (sai de graça para o cliente; o custo entra no lucro da venda)</label></div>'
      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap"><span>Subtotal: <b data-sub>'+brl(it.qtd*it.preco)+'</b>'+(it.brinde?' <span class="bd brd">Brinde · custo '+brl(it.qtd*it.custo)+'</span>':'')+'</span>'+(E.items.length>1?'<button class="btn bad sm" type="button" data-rmi="'+n+'">Remover produto</button>':'')+'</div></div>';});
   h+='<button class="btn alt sm" type="button" data-addi>+ Adicionar outro produto</button>';
@@ -1310,12 +1310,13 @@ function saleEditor(root,E,done){
   const refresh=()=>{
     if(E.pags.length===1)E.pags[0].valor=sum(E.items,i=>i.qtd*i.preco);
     const r=saleCalc(E);
-    $$('[data-i]',root).forEach(b=>{const it=E.items[+b.dataset.i];$('[data-sub]',b).textContent=brl(it.qtd*it.preco);});
+    $$('[data-i]',root).forEach(b=>{const it=E.items[+b.dataset.i];$('[data-sub]',b).textContent=brl(it.qtd*it.preco);const dp=$('[data-dispo]',b);if(dp){let h='';try{h=dispoHtml(E,+b.dataset.i);}catch(err){console.error(err);}if(dp._h!==h){dp._h=h;dp.innerHTML=h;}}});
     $$('[data-pn]',root).forEach(b=>{const n=+b.dataset.pn,p=E.pags[n],v=$('[data-p=valor]',b);if(E.pags.length===1&&document.activeElement!==v)v.value=p.valor?Number(p.valor).toFixed(2):'';const pc=taxaPct(p);$('[data-tx]',b).textContent=p.forma==='dinheiro'?'Sem taxa.':'Taxa '+nbr(pc)+'% = '+brl(r.taxas[n]);});
     const dif=r.tot-r.pago;
     $('#s-res',root).innerHTML=card('Total da venda',brl(r.tot),nbr(sum(E.items,i=>i.qtd),0)+' un.')+card('Total pago',brl(r.pago),Math.abs(dif)<0.01?'<b style="color:var(--ok)">Confere com o total</b>':'<b style="color:var(--bad)">'+(dif>0?'Faltam ':'Sobram ')+brl(Math.abs(dif))+'</b>')+card('Taxas da maquininha',brl(r.taxa),'Calculadas pela forma de pagamento')+card('Lucro estimado',brl(r.lucro),'<b>'+pct(r.tot?r.lucro/r.tot:0)+'</b> · custo '+brl(r.custo)+(r.brindes?' (brindes '+brl(r.brindes)+')':'')+' · impostos '+brl(r.imp));
   };
   const itemOf=e=>E.items[+e.target.closest('[data-i]').dataset.i];
+  root.addEventListener('click',e=>{const b=e.target.closest('[data-dsit]');if(!b)return;e.preventDefault();const row=b.closest('[data-i]'),it=E.items[+row.dataset.i];it.sit=b.dataset.dsit;const sl=$('[data-f=sit]',row);if(sl)sl.value=it.sit;refresh();});
   const pagOf=e=>E.pags[+e.target.closest('[data-pn]').dataset.pn];
   const setPreco=(it,row)=>{const p=byId('produtos',it.produtoId);if(it.brinde){it.preco=0;it.tp='';}else if(p&&it.tp)it.preco=Number(prices(Number(p.custo))[it.tp].toFixed(2));$('[data-f=preco]',row).value=it.preco?Number(it.preco).toFixed(2):'';};
   root.addEventListener('change',e=>{
@@ -1899,6 +1900,10 @@ function pedidoEditor(id){
        +(f==='split'?'<p class="note" style="margin-top:8px">Ao salvar, o valor do pedido <b>sai sozinho do saldo do Split</b>'+((P.pg||{}).quitadoEm?' (data '+dte(P.pg.quitadoEm)+')':' (na data do pedido)')+'. Se o Split pagou só uma parte, lance o valor certo na aba <b>Split Ortobom</b> → “Usar crédito em um pedido”: ele substitui o automático.</p>':'')
        +(f&&f!=='split'&&f!=='pos15'&&f!=='duplicata'?'<p class="note" style="margin-top:8px">Este pedido <b>não usa o crédito do Split</b>: não mexe no saldo da Ortobom.</p>':'')
        +(pp.parc.length>1?'<div class="tw" style="margin-top:8px"><table><thead><tr><th>Parcela</th><th>Vencimento</th><th class="r">Valor</th><th>Situação</th></tr></thead><tbody>'+pp.parc.map(x=>'<tr><td>'+x.n+' de '+x.de+'</td><td>'+dte(x.dia)+'</td><td class="r">'+brl(x.v)+'</td><td>'+(x.paga?dot('Vencida/paga','ok'):dot('A vencer','warn'))+'</td></tr>').join('')+'</tbody></table></div>':'');})()
+     +(()=>{let A;try{A=estAnalise({exPed:P.id});}catch(e){return '';}const L=A.rows.filter(r=>r.faltando>0).sort((a,b)=>prodSort(a.p,b.p));if(!L.length)return '';
+       return '<div style="margin-top:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);border-left:4px solid var(--bad);background:var(--badBg,var(--hl))"><b>Já vendidos, esperando, sem pedido feito</b><div class="note" style="margin:2px 0 6px">Clientes já compraram e ainda não tem peça na loja nem em outro pedido a caminho.</div>'
+       +L.map(r=>{const aqui=sum(P.itens.filter(i=>i.produtoId===r.p.id),i=>Number(i.qtd)||0),ok=aqui>=r.faltando,cli=r.vend.filter(s=>s.semOrigem).map(s=>esc(tc(s.v.cliente))).join(', ');
+         return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px dashed var(--line)"><span style="flex:1;min-width:200px"><b>'+esc(up(r.p.nome))+'</b> <small style="color:var(--mu)">'+esc(medida(r.p))+'</small><br><small>faltam <b>'+nbr(r.faltando,0)+'</b>'+(cli?' · '+cli:'')+' · neste pedido: <b>'+nbr(aqui,0)+'</b></small></span>'+(ok?dot('Coberto neste pedido','ok'):'<button class="btn alt sm" type="button" data-pefalt="'+esc(r.p.id)+'">+ Adicionar ao pedido</button>')+'</div>';}).join('')+'</div>';})()
      +'<h3 style="margin-top:16px">Adicionar produto</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="pe-busca" list="dl-ped" placeholder="Pesquise pelo nome ou digite o código…" style="flex:1;min-width:220px;border:1px solid var(--line);border-radius:8px;padding:9px 10px" autocomplete="off"><button class="btn alt" type="button" id="pe-add">Adicionar</button></div>'+dl
      +'<h3 style="margin-top:16px">Itens ('+P.itens.length+')</h3><p class="note" style="margin:-4px 0 8px">Digite o <b>preço bruto</b> igual ao e-mail da Ortobom: o sistema aplica o desconto SimBahia de cada tipo de produto e calcula o líquido. Os percentuais ficam em Perfil e Configurações.</p>'
      +(P.itens.length?'<div class="tw"><table><thead><tr><th>Código</th><th>Produto</th><th>Medida</th><th class="r">Qtd</th><th class="r">Preço bruto (R$)</th><th class="r">SimBahia</th><th class="r">Líquido unit.</th><th class="r">Subtotal líquido</th><th></th></tr></thead><tbody>'+P.itens.map((i,n)=>'<tr><td>'+esc(i.codigo||(byId('produtos',i.produtoId)||{}).codigo||'—')+'</td><td>'+esc(up(i.nome))+'</td><td>'+esc(medida(i))+'</td><td class="r"><input type="number" min="1" step="1" data-q="'+n+'" value="'+i.qtd+'" style="width:70px;text-align:right;border:1px solid var(--line);border-radius:6px;padding:5px"></td><td class="r"><input type="number" min="0" step="0.01" data-p="'+n+'" value="'+itBruto(i).toFixed(2)+'" style="width:110px;text-align:right;border:1px solid var(--line);border-radius:6px;padding:5px"></td><td class="r"><small title="'+esc(sbNome(itCat(i)))+'">'+(()=>{const x=sbCfg()[itCat(i)];return '−'+nbr(x.d,2)+'%'+(x.i?' +IPI '+nbr(x.i,2)+'%':'');})()+'</small></td><td class="r" id="liq'+n+'">'+brl(i.preco)+'</td><td class="r" id="sub'+n+'">'+brl(i.qtd*i.preco)+'</td><td class="r"><button class="btn bad sm" type="button" data-rm="'+n+'">Remover</button></td></tr>').join('')+'</tbody><tfoot><tr><td colspan="5">Total bruto: <span id="pe-totb">'+brl(sum(P.itens,i=>i.qtd*itBruto(i)))+'</span> · desconto SimBahia: <span id="pe-desc">'+brl(sum(P.itens,i=>i.qtd*itBruto(i))-total)+'</span></td><td colspan="2" class="r">Total líquido</td><td class="r" id="pe-tot">'+brl(total)+'</td><td></td></tr></tfoot></table></div>':'<div class="tw"><div class="empty">Nenhum item. Pesquise e adicione produtos acima.</div></div>')
@@ -1908,6 +1913,7 @@ function pedidoEditor(id){
     $('[data-close]',d).onclick=closeDlg;
     const gen=async val=>{keep();if(!P.itens.length&&!(Number(P.total)>0)){toast('Adicione itens (ou o valor total) para gerar o PDF.',true);return;}try{const lg=await logoJpeg();const dl=await claude.use('downloads');if(!dl){toast('Download indisponível neste navegador.',true);return;}const r=await dl.save({filename:'pedido-'+(String(P.numero||'sem-numero').replace(/[^\w-]+/g,'-'))+(val?'':'-sem-valores')+'.pdf',data:new Blob([pedidoPdf(Object.assign({},P,{__logo:lg}),val)],{type:'application/pdf'})});if(r&&r.status==='saved')toast('PDF salvo.');}catch(x){if(!x||x.code!=='cancelled')toast('Não foi possível gerar o PDF.',true);}};
     $('#pe-pdf1',d).onclick=()=>gen(true);$('#pe-pdf0',d).onclick=()=>gen(false);
+    $$('[data-pefalt]',d).forEach(b=>b.onclick=()=>{const pr=byId('produtos',b.dataset.pefalt);if(!pr)return;const r=estAnalise({exPed:P.id}).rows.find(x=>x.p.id===pr.id),q=r?r.faltando:1;$('#pe-busca',d).value=pr.nome+' ('+medida(pr)+')';$('#pe-add',d).click();const it=P.itens.slice().reverse().find(i=>i.produtoId===pr.id);if(it&&q>1&&Number(it.qtd)<q){it.qtd=q;draw(d);}});
     $('#pe-add',d).onclick=()=>{keep();const v=$('#pe-busca',d).value.trim().toLowerCase();if(!v)return;const p=S.produtos.find(p=>(p.nome+' ('+medida(p)+')').toLowerCase()===v)||S.produtos.find(p=>String(p.codigo||'')===v)||S.produtos.find(p=>p.nome.toLowerCase()===v)||S.produtos.filter(p=>p.nome.toLowerCase().includes(v))[0];if(!p){toast('Produto não encontrado no cadastro.',true);return;}const ex=P.itens.find(i=>i.produtoId===p.id);if(ex)ex.qtd++;else{const cat=prodCat(p),liq=Number(p.custo)||0;P.itens.push({produtoId:p.id,codigo:p.codigo||'',nome:p.nome,larg:p.larg,comp:p.comp,alt:p.alt,cat,qtd:1,bruto:r2(liq/(sbFator(cat)||1)),preco:liq});}draw(d);};
     $$('[data-q]',d).forEach(e=>e.oninput=()=>{const n=+e.dataset.q;P.itens[n].qtd=Number(e.value)||0;$('#sub'+n,d).textContent=brl(P.itens[n].qtd*P.itens[n].preco);upT();});
     const upT=()=>{const t=sum(P.itens,i=>i.qtd*i.preco),tb=sum(P.itens,i=>i.qtd*itBruto(i));$('#pe-tot',d).textContent=brl(t);const b=$('#pe-totb',d);if(b)b.textContent=brl(tb);const dd=$('#pe-desc',d);if(dd)dd.textContent=brl(tb-t);};
@@ -1981,12 +1987,12 @@ function anProdVenda(v){
   const C=S.produtos.filter(p=>anNorm(p.nome)===n&&(!l||Math.abs((Number(p.larg)||0)-l)<0.011)&&(!c||Math.abs((Number(p.comp)||0)-c)<0.011));
   return C.length===1?C[0]:null;
 }
-function estAnalise(){
+function estAnalise(opt){opt=opt||{};
   const hoje=today(),lim=(()=>{const d=new Date(hoje+'T12:00:00');d.setDate(d.getDate()-7);return d.toISOString().slice(0,10);})();
-  const abertos=S.pedidos.filter(p=>!stEntregue(p.status)&&!stCancel(p.status)&&!p.chegada);
+  const abertos=S.pedidos.filter(p=>!stEntregue(p.status)&&!stCancel(p.status)&&!p.chegada&&p.id!==opt.exPed);
   const atrasados=abertos.filter(p=>p.prog&&p.prog<hoje);
   const ped=abertos.slice().sort((a,b)=>((a.prog||'9999')<(b.prog||'9999')?-1:(a.prog||'9999')>(b.prog||'9999')?1:(a.data<b.data?-1:1)));
-  const pend=S.vendas.filter(v=>(v.sit==='fornecedor'||v.sit==='posterior')&&!v.brinde||((v.sit==='fornecedor'||v.sit==='posterior')&&v.brinde)).sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
+  const pend=S.vendas.filter(v=>(v.sit==='fornecedor'||v.sit==='posterior')&&!(opt.exV&&opt.exV.has(v.id))).sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
   const M=new Map(),get=pid=>{if(!M.has(pid)){const p=byId('produtos',pid);M.set(pid,{p,loja:Math.max(0,p?estQtd(p):0),cheg:[],vend:[],alocLoja:[]});}return M.get(pid);};
   const semCad=[];
   ped.forEach(P=>(P.itens||[]).forEach((it,ix)=>{const q=Number(it.qtd)||0;if(!q)return;const pid=it.produtoId&&byId('produtos',it.produtoId)?it.produtoId:(anProdVenda({produto:it.nome,larg:it.larg,comp:it.comp})||{}).id;
@@ -2000,6 +2006,21 @@ function estAnalise(){
       s.semOrigem=falta;});
     r.lojaLivre=loja;r.chegTot=sum(r.cheg,c=>c.q);r.vendTot=sum(r.vend,s=>s.q);r.sobra=r.loja+r.chegTot-r.vendTot;r.faltando=sum(r.vend,s=>s.semOrigem||0);});
   return{rows:[...M.values()].filter(r=>r.p),ped,atrasados,semCad,pend};
+}
+/* aviso de disponibilidade no lançamento da venda */
+function dispoHtml(E,n){
+  const it=E.items[n],p=it&&byId('produtos',it.produtoId);if(!p)return '';
+  const A=estAnalise({exV:new Set(E.items.map(i=>i._id).filter(Boolean))}),r=A.rows.find(x=>x.p.id===p.id);
+  const need=sum(E.items.slice(0,n+1).filter(i=>i.produtoId===p.id),i=>Number(i.qtd)||0);
+  const lojaTot=Math.max(0,estQtd(p)),lojaLivre=r?r.lojaLivre:lojaTot,resv=lojaTot-lojaLivre;
+  const peds=r?r.cheg.map(c=>({c,livre:c.q-sum(c.cli,x=>x.q)})):[];const livPed=sum(peds,x=>x.livre);
+  const pedTxt=peds.length?'<ul style="margin:6px 0 0 18px;padding:0">'+peds.map(x=>'<li>Pedido <b>'+esc(x.c.P.numero)+'</b>'+(x.c.P.prog?' · prog. '+dte(x.c.P.prog):' · '+esc(stNome(x.c.P).split(' · ')[0]))+': chegam <b>'+nbr(x.c.q,0)+'</b>'+(x.c.cli.length?', já vendida(s) '+nbr(sum(x.c.cli,y=>y.q),0)+' ('+x.c.cli.map(y=>esc(tc(y.v.cliente))).join(', ')+')':'')+' → <b>'+nbr(x.livre,0)+' livre(s)</b></li>').join('')+'</ul>':'';
+  const btn=(v,t)=>it.sit===v?'':' <button class="btn alt sm" type="button" data-dsit="'+v+'" style="margin-left:6px">'+t+'</button>';
+  const box=(c,b)=>'<div style="margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;border:1px solid var(--line);background:var(--'+c+'Bg,var(--hl));border-left:4px solid var(--'+c+')">'+b+'</div>';
+  const loj='Na loja: <b>'+nbr(lojaTot,0)+'</b>'+(resv?' ('+nbr(resv,0)+' já separada(s) para cliente)':'')+' · livre(s): <b>'+nbr(lojaLivre,0)+'</b>';
+  if(lojaLivre>=need)return box('ok','<b>✓ Tem na loja.</b> '+loj+'.'+(it.sit&&it.sit!=='estoque'&&it.sit!=='posterior'?'<br>Você marcou “'+esc(sitNome(it.sit))+'”, mas o produto está na loja.':'')+btn('estoque','Usar “Tirando do estoque”'));
+  if(lojaLivre+livPed>=need)return box('warn','<b>Não tem livre na loja, mas está chegando.</b> '+loj+'.'+pedTxt+'<div style="margin-top:6px">Esta venda fica com uma peça do pedido '+esc((peds.find(x=>x.livre>0)||{c:{P:{numero:''}}}).c.P.numero)+'.'+(it.sit==='estoque'?' <b style="color:var(--bad)">Cuidado: “Tirando do estoque” vai deixar o estoque negativo.</b>':'')+btn('fornecedor','Marcar “Aguardando o fornecedor”')+'</div>');
+  return box('bad','<b>Não tem na loja e não tem livre nos pedidos a caminho.</b> '+loj+'.'+(peds.length?pedTxt:'<br>Nenhum pedido a caminho com este produto.')+'<div style="margin-top:6px"><b>Precisa fazer pedido para a Ortobom.</b>'+btn('fornecedor','Marcar “Aguardando o fornecedor”')+'</div>');
 }
 function vEstAnalise(){
   const A=estAnalise(),R=A.rows.slice().sort((a,b)=>(b.faltando>0)-(a.faltando>0)||(b.vendTot>0)-(a.vendTot>0)||prodSort(a.p,b.p));
