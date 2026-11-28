@@ -1735,6 +1735,28 @@ function entregasDlg(L,titulo,nota){
    d=>{$('#dlg').style.maxWidth='820px';$$('[data-eok]',d).forEach(b=>b.onclick=async()=>{const x=L[+b.dataset.eok];b.disabled=true;
      if(await vendaEntregar(x.v.id,x.txt)){const td=b.parentElement;td.innerHTML=dot('Entregue','ok');toast(tc(x.v.cliente)+': entregue.');}else b.disabled=false;});});
 }
+/* o que faltou na chegada e veio depois */
+function faltaDlg(id){
+  const P=byId('pedidos',id);if(!P)return;const F0=pedFalta(P);if(!F0.length){toast('Nada faltando neste pedido.');return;}
+  openDlg('<h2>Pedido '+esc(P.numero)+': chegou o que faltou</h2><p class="note">Marque o que chegou agora e a quantidade. Só o que ficar marcado entra no estoque.</p>'
+   +'<div class="formgrid"><label class="f">Data da chegada<input type="date" id="cf-data" value="'+today()+'"></label></div>'
+   +'<div class="tw" style="margin-top:12px"><table><thead><tr><th></th><th>Produto</th><th>Medida</th><th class="r">Faltava</th><th class="r">Chegou agora</th></tr></thead><tbody>'
+   +F0.map((x,n)=>'<tr><td><input type="checkbox" data-fk="'+n+'" checked></td><td>'+esc(up(x.p.nome))+'</td><td>'+esc(medida(x.p))+'</td><td class="r">'+nbr(x.falta,0)+'</td><td class="r"><input class="ctin r" type="number" min="0" max="'+x.falta+'" step="1" data-fq="'+n+'" value="'+x.falta+'" style="width:70px"></td></tr>').join('')
+   +'</tbody></table></div><label class="f" style="margin-top:12px">Observação<textarea id="cf-obs" rows="2"></textarea></label><div class="foot"><button class="btn alt" type="button" data-close>Cancelar</button><button class="btn" type="button" id="cf-ok">Dar entrada no estoque</button></div>',
+   d=>{$('#dlg').style.maxWidth='820px';$('#cf-ok',d).onclick=async()=>{const dt=$('#cf-data',d).value||today(),obs=$('#cf-obs',d).value.trim(),rec=[];
+     F0.forEach((x,n)=>{const c=$('[data-fk="'+n+'"]',d);if(!c||!c.checked)return;const q=Math.min(x.falta,Math.max(0,Math.round(Number($('[data-fq="'+n+'"]',d).value)||0)));if(q)rec.push({produtoId:x.p.id,qtd:q});});
+     if(!rec.length){toast('Marque o que chegou.',true);return;}
+     $('#cf-ok',d).disabled=true;
+     let esp=[];try{const A=estAnalise();A.rows.forEach(r=>r.cheg.filter(c=>c.P.id===P.id).forEach(c=>{let resta=(rec.find(y=>y.produtoId===r.p.id)||{}).qtd||0;c.cli.forEach(x=>{if(resta<=0)return;resta-=Math.min(resta,x.q);if(!esp.some(e=>e.v.id===x.v.id))esp.push({v:x.v,q:Number(x.v.qtd)||1});});}));}catch(e){console.error(e);}
+     for(const r of rec){if(await estMov(r.produtoId,r.qtd,'Chegou o que faltou do pedido '+P.numero+' ('+dte(dt)+')')==null){toast('Falha ao lançar no estoque.',true);return;}}
+     const NP=Object.assign({},P);delete NP.id;const ch=Object.assign({},P.chegada);ch.itens=(ch.itens||[]).map(x=>Object.assign({},x));
+     rec.forEach(r=>{const e=ch.itens.find(x=>x.produtoId===r.produtoId);if(e)e.qtd=(Number(e.qtd)||0)+r.qtd;else ch.itens.push({produtoId:r.produtoId,qtd:r.qtd});});
+     NP.chegada=ch;ch.faltou=pedFalta(Object.assign({},NP,{chegada:ch})).map(x=>up(x.p.nome)+' '+medida(x.p)+': faltou '+x.falta);
+     ch.comp=(ch.comp||[]).concat([{data:dt,itens:rec,obs}]);
+     if(await save('pedidos',id,NP)){toast('Entrada feita: '+nbr(sum(rec,r=>r.qtd),0)+' peça(s).');closeDlg();
+       esp.forEach(x=>x.txt='Aguardava a fábrica (pedido '+P.numero+', peça que faltou). Chegou em '+dte(dt)+' e foi entregue em '+dte(today())+'.');
+       if(esp.length)setTimeout(()=>entregasDlg(esp,'Clientes esperando por estas peças','Estas vendas estavam aguardando o que faltou do pedido <b>'+esc(P.numero)+'</b>. Marque quem já levou.'),400);}};});
+}
 function chegadaDlg(id){
   const P=byId('pedidos',id);if(!P)return;
   const its=(P.itens||[]).map((i,n)=>({n,i,p:byId('produtos',i.produtoId)}));
@@ -1929,7 +1951,7 @@ function pedidoEditor(id){
      +'<h3 style="margin-top:16px">Adicionar produto</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="pe-busca" list="dl-ped" placeholder="Pesquise pelo nome ou digite o código…" style="flex:1;min-width:220px;border:1px solid var(--line);border-radius:8px;padding:9px 10px" autocomplete="off"><button class="btn alt" type="button" id="pe-add">Adicionar</button></div>'+dl
      +'<h3 style="margin-top:16px">Itens ('+P.itens.length+')</h3><p class="note" style="margin:-4px 0 8px">Digite o <b>preço bruto</b> igual ao e-mail da Ortobom: o sistema aplica o desconto SimBahia de cada tipo de produto e calcula o líquido. Os percentuais ficam em Perfil e Configurações.</p>'
      +(P.itens.length?'<div class="tw"><table><thead><tr><th>Código</th><th>Produto</th><th>Medida</th><th class="r">Qtd</th><th class="r">Preço bruto (R$)</th><th class="r">SimBahia</th><th class="r">Líquido unit.</th><th class="r">Subtotal líquido</th><th></th></tr></thead><tbody>'+P.itens.map((i,n)=>'<tr><td>'+esc(i.codigo||(byId('produtos',i.produtoId)||{}).codigo||'—')+'</td><td>'+esc(up(i.nome))+'</td><td>'+esc(medida(i))+'</td><td class="r"><input type="number" min="1" step="1" data-q="'+n+'" value="'+i.qtd+'" style="width:70px;text-align:right;border:1px solid var(--line);border-radius:6px;padding:5px"></td><td class="r"><input type="number" min="0" step="0.01" data-p="'+n+'" value="'+itBruto(i).toFixed(2)+'" style="width:110px;text-align:right;border:1px solid var(--line);border-radius:6px;padding:5px"></td><td class="r"><small title="'+esc(sbNome(itCat(i)))+'">'+(()=>{const x=sbCfg()[itCat(i)];return '−'+nbr(x.d,2)+'%'+(x.i?' +IPI '+nbr(x.i,2)+'%':'');})()+'</small></td><td class="r" id="liq'+n+'">'+brl(i.preco)+'</td><td class="r" id="sub'+n+'">'+brl(i.qtd*i.preco)+'</td><td class="r"><button class="btn bad sm" type="button" data-rm="'+n+'">Remover</button></td></tr>').join('')+'</tbody><tfoot><tr><td colspan="5">Total bruto: <span id="pe-totb">'+brl(sum(P.itens,i=>i.qtd*itBruto(i)))+'</span> · desconto SimBahia: <span id="pe-desc">'+brl(sum(P.itens,i=>i.qtd*itBruto(i))-total)+'</span></td><td colspan="2" class="r">Total líquido</td><td class="r" id="pe-tot">'+brl(total)+'</td><td></td></tr></tfoot></table></div>':'<div class="tw"><div class="empty">Nenhum item. Pesquise e adicione produtos acima.</div></div>')
-     +'<div class="foot">'+(old?'<button class="btn bad" type="button" id="pe-del" style="margin-right:auto">Excluir pedido</button>':'')+(old&&P.itens.length?(P.chegada?'<span class="pill" style="align-self:center">✓ Entrada no estoque em '+dte(P.chegada.data)+'</span>':'<button class="btn alt" type="button" id="pe-cheg">Chegou: dar entrada no estoque</button>'):'')+'<button class="btn alt" type="button" id="pe-pdf1">PDF com valores</button><button class="btn alt" type="button" id="pe-pdf0">PDF sem valores</button><button class="btn alt" type="button" data-close>Cancelar</button><button class="btn" type="button" id="pe-ok">Salvar pedido</button></div>';
+     +'<div class="foot">'+(old?'<button class="btn bad" type="button" id="pe-del" style="margin-right:auto">Excluir pedido</button>':'')+(old&&P.itens.length?(P.chegada?'<span class="pill" style="align-self:center">✓ Entrada no estoque em '+dte(P.chegada.data)+'</span>'+(pedFalta(old).length?'<button class="btn alt" type="button" id="pe-falt">Chegou o que faltou</button>':''):'<button class="btn alt" type="button" id="pe-cheg">Chegou: dar entrada no estoque</button>'):'')+'<button class="btn alt" type="button" id="pe-pdf1">PDF com valores</button><button class="btn alt" type="button" id="pe-pdf0">PDF sem valores</button><button class="btn alt" type="button" data-close>Cancelar</button><button class="btn" type="button" id="pe-ok">Salvar pedido</button></div>';
     const keep=()=>{P.numero=$('#pe-num',d).value.trim();P.data=$('#pe-data',d).value;P.fornecedorId=$('#pe-for',d).value;P.status=$('#pe-st',d).value;{const ec=$('#pe-carga',d);if(ec)P.carga=ec.value.trim();const e1=$('#pe-prog',d);if(e1)P.prog=e1.value;const e2=$('#pe-ent',d);if(e2)P.entregue=e2.value;}P.obs=$('#pe-obs',d).value.trim();const g=Object.assign({},P.pg||{}),v=id2=>{const e=$('#'+id2,d);return e?e.value:null;};g.forma=v('pe-fp')||'';if(v('pe-parc')!=null)g.parc=Math.max(1,Number(v('pe-parc'))||1);if(v('pe-v1')!=null)g.venc1=v('pe-v1');if(v('pe-ac')!=null)g.aceite=v('pe-ac');{const q=$('#pe-quit',d);if(q){g.quitado=q.checked;const qd=$('#pe-quitd',d);g.quitadoEm=q.checked?((qd&&qd.value)||g.quitadoEm||today()):'';}}P.pg=g;if(v('pe-totm')!=null)P.total=Number(v('pe-totm'))||0;};
     $('#pe-fp',d).onchange=()=>{keep();draw(d);};$('#pe-st',d).onchange=()=>{keep();draw(d);};{const q=$('#pe-quit',d);if(q)q.onchange=()=>{keep();draw(d);};}
     $('[data-close]',d).onclick=closeDlg;
@@ -1942,6 +1964,7 @@ function pedidoEditor(id){
     $$('[data-p]',d).forEach(e=>e.oninput=()=>{const n=+e.dataset.p,it=P.itens[n];it.bruto=Number(e.value)||0;it.cat=itCat(it);it.preco=r2(it.bruto*sbFator(it.cat));$('#liq'+n,d).textContent=brl(it.preco);$('#sub'+n,d).textContent=brl(it.qtd*it.preco);upT();});
     $$('[data-rm]',d).forEach(e=>e.onclick=()=>{keep();P.itens.splice(+e.dataset.rm,1);draw(d);});
     if(old)$('#pe-del',d).onclick=async()=>{if(await confirmDlg('Excluir o pedido <b>'+esc(P.numero)+'</b>? Esta ação não pode ser desfeita.')){if(await del('pedidos',id)){toast('Pedido excluído.');closeDlg();}}else pedidoEditor(id);};
+    {const cf=$('#pe-falt',d);if(cf)cf.onclick=()=>{closeDlg();setTimeout(()=>faltaDlg(id),50);};}
     {const cb=$('#pe-cheg',d);if(cb)cb.onclick=async()=>{keep();if(P.itens.length)P.total=sum(P.itens,i=>i.qtd*i.preco);if(await save('pedidos',id,P)){closeDlg();setTimeout(()=>chegadaDlg(id),50);}};}
     $('#pe-ok',d).onclick=async()=>{keep();if(!P.numero){toast('Informe o número do pedido.',true);return;}if(!P.itens.length&&!(Number(P.total)>0)){toast('Adicione itens ou informe o valor total do pedido.',true);return;}if(P.itens.length)P.total=sum(P.itens,i=>i.qtd*i.preco);if(await save('pedidos',id||('ped'+uid()),P)){toast('Pedido salvo.');closeDlg();}};
   };
@@ -2009,6 +2032,12 @@ function anProdVenda(v){
   const C=S.produtos.filter(p=>anNorm(p.nome)===n&&(!l||Math.abs((Number(p.larg)||0)-l)<0.011)&&(!c||Math.abs((Number(p.comp)||0)-c)<0.011));
   return C.length===1?C[0]:null;
 }
+function pedFalta(P){
+  if(!P||!P.chegada||stCancel(P.status))return [];
+  const rec={};(P.chegada.itens||[]).forEach(r=>{rec[r.produtoId]=(rec[r.produtoId]||0)+(Number(r.qtd)||0);});
+  const L=[];(P.itens||[]).forEach(i=>{const p=byId('produtos',i.produtoId);if(!p)return;const q=Number(i.qtd)||0,got=Math.min(q,rec[p.id]||0);rec[p.id]=(rec[p.id]||0)-got;if(q>got)L.push({it:i,p,falta:q-got});});
+  return L;
+}
 function estAnalise(opt){opt=opt||{};
   const hoje=today(),lim=(()=>{const d=new Date(hoje+'T12:00:00');d.setDate(d.getDate()-7);return d.toISOString().slice(0,10);})();
   const abertos=S.pedidos.filter(p=>!stEntregue(p.status)&&!stCancel(p.status)&&!p.chegada&&p.id!==opt.exPed);
@@ -2017,7 +2046,8 @@ function estAnalise(opt){opt=opt||{};
   const pend=S.vendas.filter(v=>(v.sit==='fornecedor'||v.sit==='posterior')&&!(opt.exV&&opt.exV.has(v.id))).sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
   const M=new Map(),get=pid=>{if(!M.has(pid)){const p=byId('produtos',pid);M.set(pid,{p,loja:Math.max(0,p?estQtd(p):0),cheg:[],vend:[],alocLoja:[]});}return M.get(pid);};
   const semCad=[];
-  ped.forEach(P=>(P.itens||[]).forEach((it,ix)=>{const q=Number(it.qtd)||0;if(!q)return;const pid=it.produtoId&&byId('produtos',it.produtoId)?it.produtoId:(anProdVenda({produto:it.nome,larg:it.larg,comp:it.comp})||{}).id;
+  S.pedidos.filter(p=>p.chegada&&p.id!==opt.exPed&&pedFalta(p).length).forEach(p=>{if(!ped.includes(p))ped.push(p);});
+  ped.forEach(P=>(P.chegada?pedFalta(P).map(x=>Object.assign({},x.it,{qtd:x.falta,produtoId:x.p.id})):(P.itens||[])).forEach((it,ix)=>{const q=Number(it.qtd)||0;if(!q)return;const pid=it.produtoId&&byId('produtos',it.produtoId)?it.produtoId:(anProdVenda({produto:it.nome,larg:it.larg,comp:it.comp})||{}).id;
     if(!pid)return;get(pid).cheg.push({P,it,q,cli:[]});}));
   pend.forEach(v=>{const p=anProdVenda(v),q=Number(v.qtd)||1;if(!p){semCad.push(v);return;}get(p.id).vend.push({v,q,de:[]});});
   /* liga cada peça vendida a uma origem: primeiro o que já está na loja, depois os pedidos na ordem em que chegam */
