@@ -1716,6 +1716,25 @@ async function splitPdf(){
 const pedTotB=P=>(P.itens&&P.itens.length)?sum(P.itens,i=>(Number(i.qtd)||0)*itBruto(i)):(Number(P.totalBruto)||Number(P.total)||0);
 
 /* ===== chegada do pedido → estoque ===== */
+/* venda que esperava a fábrica: marcar como entregue (baixa o estoque e anota na observação) */
+async function vendaEntregar(vid,txt){
+  const v=byId('vendas',vid);if(!v)return false;const pr=anProdVenda(v);
+  if(!pr){toast('Esta venda não está ligada a um produto do cadastro. Abra a venda e escolha o produto.',true);return false;}
+  const q=Number(v.qtd)||1,dep=await estMov(pr.id,-q,'Venda entregue: '+tc(v.cliente)+' ('+dte(v.data)+')');
+  if(dep==null){toast('Falha ao baixar o estoque.',true);return false;}
+  if(dep<0)toast('Atenção: o estoque de '+up(pr.nome)+' ficou negativo ('+dep+').',true);
+  const N=Object.assign({},v);delete N.id;N.sit='estoque';N.baixaQtd=q;N.baixaProd=pr.id;if(!N.produtoId)N.produtoId=pr.id;
+  N.obs=(String(v.obs||'').trim()?String(v.obs).trim()+' | ':'')+txt;
+  return save('vendas',vid,N);
+}
+function entregasDlg(L,titulo,nota){
+  if(!L.length)return;
+  openDlg('<h2>'+esc(titulo)+'</h2><p class="note">'+nota+'</p><div class="tw"><table><thead><tr><th>Cliente</th><th>Produto</th><th class="r">Qtd</th><th>Venda</th><th></th></tr></thead><tbody>'
+   +L.map((x,n)=>'<tr data-er="'+n+'"><td><b>'+esc(tc(x.v.cliente))+'</b></td><td>'+esc(up(x.v.produto||''))+'</td><td class="r">'+nbr(x.q,0)+'</td><td>'+dte(x.v.data)+'</td><td class="r" style="white-space:nowrap"><button class="btn sm" type="button" data-eok="'+n+'">Entregue hoje</button></td></tr>').join('')
+   +'</tbody></table></div><p class="note" style="margin-top:8px">“Entregue hoje” muda a venda para <b>Tirando do estoque</b>, baixa a peça e escreve na observação da venda que ela esperava a fábrica. Quem ainda não buscou, deixe como está: continua aparecendo em Estoque → “A chegar × já vendido”.</p><div class="foot"><button class="btn alt" type="button" data-close>Fechar</button></div>',
+   d=>{$('#dlg').style.maxWidth='820px';$$('[data-eok]',d).forEach(b=>b.onclick=async()=>{const x=L[+b.dataset.eok];b.disabled=true;
+     if(await vendaEntregar(x.v.id,x.txt)){const td=b.parentElement;td.innerHTML=dot('Entregue','ok');toast(tc(x.v.cliente)+': entregue.');}else b.disabled=false;});});
+}
 function chegadaDlg(id){
   const P=byId('pedidos',id);if(!P)return;
   const its=(P.itens||[]).map((i,n)=>({n,i,p:byId('produtos',i.produtoId)}));
@@ -1730,10 +1749,13 @@ function chegadaDlg(id){
       for(const x of its){const c=$('[data-chk="'+x.n+'"]',d);if(!c||!c.checked||!x.p)continue;const q=Math.max(0,Math.round(Number($('[data-cq="'+x.n+'"]',d).value)||0));if(!q)continue;rec.push({produtoId:x.p.id,qtd:q,pedido:x.i.qtd});}
       if(!rec.length&&!confirm('Nenhum item marcado. Registrar a chegada mesmo assim, sem mexer no estoque?'))return;
       $('#ch-ok',d).disabled=true;
+      let esp=[];try{const A=estAnalise();A.rows.forEach(r=>r.cheg.filter(c=>c.P.id===P.id).forEach(c=>{const veio=(rec.find(y=>y.produtoId===r.p.id)||{}).qtd||0;let resta=veio;c.cli.forEach(x=>{if(resta<=0)return;const t=Math.min(resta,x.q);resta-=t;if(!esp.some(e=>e.v.id===x.v.id))esp.push({v:x.v,q:Number(x.v.qtd)||t});});}));}catch(e){console.error(e);}
       for(const r of rec){if(await estMov(r.produtoId,r.qtd,'Chegada do pedido '+P.numero+' ('+dte(dt)+')')==null){toast('Falha ao lançar no estoque.',true);return;}}
       const falt=its.filter(x=>{const r=rec.find(y=>y.produtoId===(x.p||{}).id);return !r||r.qtd<x.i.qtd;}).map(x=>{const r=rec.find(y=>y.produtoId===(x.p||{}).id);return up(x.i.nome)+' '+medida(x.i)+': faltou '+(x.i.qtd-((r||{}).qtd||0));});
       const NP=Object.assign({},P);delete NP.id;NP.chegada={data:dt,obs,itens:rec,faltou:falt};if($('#ch-ent',d).checked){NP.status='Entregue';NP.entregue=dt;}
-      if(await save('pedidos',id,NP)){toast('Chegada registrada: '+nbr(sum(rec,r=>r.qtd),0)+' peças no estoque.');closeDlg();}};});
+      if(await save('pedidos',id,NP)){toast('Chegada registrada: '+nbr(sum(rec,r=>r.qtd),0)+' peças no estoque.');closeDlg();
+        esp.forEach(x=>x.txt='Aguardava a fábrica (pedido '+P.numero+'). Chegou em '+dte(dt)+' e foi entregue em '+dte(today())+'.');
+        if(esp.length)setTimeout(()=>entregasDlg(esp,'Clientes esperando por este pedido','Estas vendas estavam aguardando o pedido <b>'+esc(P.numero)+'</b>. Marque quem já levou.'),400);}};});
 }
 
 /* ===== tempo de venda (data de chegada → venda) ===== */
@@ -2049,7 +2071,7 @@ function vEstAnalise(){
         {h:'Livre p/ venda',r:1,f:x=>{const l=x.c.q-sum(x.c.cli,y=>y.q);return '<b style="color:'+(l?'var(--ok)':'var(--mu)')+'">'+nbr(l,0)+'</b>';}}],L);});
   const naLoja=A.rows.filter(r=>r.alocLoja.length);
   if(naLoja.length)h+='<h2 style="margin-top:22px">Vendidos que já estão na loja</h2><p class="note">Estas peças já estão no estoque e estão separadas para clientes que ainda não receberam.</p>'
-    +tbl([{h:'Produto',f:r=>esc(up(r.p.nome))},{h:'Medida',f:r=>esc(medida(r.p))},{h:'Cliente',f:r=>'<small>'+cliTxt(r.alocLoja,1)+'</small>'}],naLoja);
+    +tbl([{h:'Produto',f:r=>esc(up(r.p.nome))},{h:'Medida',f:r=>esc(medida(r.p))},{h:'Cliente',f:r=>'<small>'+cliTxt(r.alocLoja,1)+'</small>'},{h:'',cls:'act w',f:r=>r.alocLoja.map(x=>'<button class="btn sm" type="button" data-ventreg="'+esc(x.v.id)+'" style="margin:2px 0">Entregue: '+esc(tc(x.v.cliente).split(' ')[0])+'</button>').join('<br>')}],naLoja);
   if(A.semCad.length)h+='<h2 style="margin-top:22px">Vendas esperando entrega sem produto ligado ao cadastro</h2><p class="note">Não consegui saber qual produto do cadastro é. Abra a venda e escolha o produto da lista para ela entrar na conta, ou mude a situação se já foi entregue.</p>'
     +tbl([{h:'Data',f:v=>dte(v.data)},{h:'Cliente',f:v=>esc(tc(v.cliente))},{h:'Produto',f:v=>esc(up(v.produto))},{h:'Qtd',r:1,f:v=>nbr(v.qtd||1,0)},{h:'Situação',f:v=>dot(sitNome(v.sit),'warn')}],A.semCad);
   return h;
@@ -2904,6 +2926,7 @@ M.addEventListener('click',async e=>{
   if(D.dvm){const [y,m]=F.dv.ym.split('-').map(Number),d=new Date(y,m-1+Number(D.dvm),1);F.dv.ym=d.getFullYear()+'-'+mm2(d.getMonth()+1);F.dv.cat='';render();return;}
   if(D.esal){F.estSaldo=!F.estSaldo;render();return;}
   if(D.anatr){F.anAtr=!F.anAtr;render();return;}
+  if(D.ventreg){const v=byId('vendas',D.ventreg);if(v)vendaEntregar(v.id,(v.sit==='posterior'?'Venda para entrega posterior':'Aguardava a fábrica')+'. Peça já na loja; entregue em '+dte(today())+'.').then(ok=>{if(ok)toast(tc(v.cliente)+': entregue.');});return;}
   if(D.eclr){F.estQ='';F.estMed='';F.estCat='';F.estSaldo=false;render();return;}
   if(D.dre){const m=finCurMes();if(!m)return;const id=m.ano+'-'+m.mm,dd=dreDoc(id),mn=MESES[Number(m.mm)-1].toLowerCase();
     if(D.dre==='on'){dd.on=true;await saveLocal('dre',id,dd);}
