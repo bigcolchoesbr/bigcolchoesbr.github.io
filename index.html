@@ -1812,10 +1812,20 @@ function custoEstimativas(){
       out.push({p:sb,base,est,pct:pctv,ev,ate,ult});});});
   return out.sort((a,b)=>prodSort(a.p,b.p));
 }
+function custoPorTipo(){
+  /* aumentos vistos: cada produto comprado de novo (compra anterior → última) */
+  const ev=[];S.produtos.forEach(p=>{const h=custoHist(p.id);if(h.length<2)return;const a=h[h.length-2],b=h[h.length-1];if(!(a.liq>0)||b.data===a.data)return;ev.push({p,cat:prodCat(p),r:b.liq/a.liq,de:a.data,data:b.data});});
+  const D=ev.map(e=>e.data).sort()[0]||'',ate=ev.map(e=>e.data).sort().pop()||'';
+  const linha=new Set(custoEstimativas().map(x=>x.p.id));
+  const cand=S.produtos.filter(p=>{if(p.custoEst||linha.has(p.id)||!(Number(p.custo)>0))return false;const h=custoHist(p.id),l=h[h.length-1];return !l||!D||l.data<D;});
+  const cats=SB_CAT.map(c=>c[0]).filter(c=>cand.some(p=>prodCat(p)===c)||ev.some(e=>e.cat===c));
+  const geral=ev.length?sum(ev,e=>e.r)/ev.length-1:0;
+  return{D,ate,ev,cand,geral,cats:cats.map(c=>{const E=ev.filter(e=>e.cat===c),P=cand.filter(p=>prodCat(p)===c).sort(prodSort);return{c,nome:(SB_CAT.find(x=>x[0]===c)||[c,c])[1],E,P,media:E.length?sum(E,e=>e.r)/E.length-1:null};})};
+}
 async function custoEstAplicar(list){
   let n=0;for(const x of list){const p=byId('produtos',x.p.id);if(!p)continue;const o=Object.assign({},p);delete o.id;const hist=Array.isArray(p.custoHist)?p.custoHist.slice():[];
-    hist.push({data:today(),de:Number(p.custo)||0,para:x.est,origem:'Estimativa: +'+nbr(x.pct*100,1)+'% visto em outros tamanhos da linha'});
-    o.custo=x.est;o.custoHist=hist.slice(-30);o.custoEst={data:today(),de:x.base,pct:x.pct,ate:x.ate,ult:x.ult,refs:x.ev.map(e=>e.p.id)};
+    hist.push({data:today(),de:Number(p.custo)||0,para:x.est,origem:x.tipo?'Estimativa: +'+nbr(x.pct*100,1)+'% (média do tipo '+x.tipo+')':'Estimativa: +'+nbr(x.pct*100,1)+'% visto em outros tamanhos da linha'});
+    o.custo=x.est;o.custoHist=hist.slice(-30);o.custoEst={data:today(),de:x.base,pct:x.pct,ate:x.ate,ult:x.ult,refs:x.ev.map(e=>e.p.id),tipo:x.tipo||''};
     if(await save('produtos',x.p.id,o))n++;}
   toast(n+' custo(s) estimado(s) aplicado(s). Ficam marcados como “estimado” até chegar um pedido com o preço real.');
 }
@@ -1853,6 +1863,17 @@ function vCustos(sub){
         {h:'Custo estimado',r:1,f:x=>'<b>'+brl(x.est)+'</b>'},
         {h:'Preços de venda',f:x=>M.map(([n,m])=>'<div class="pvl"><span>'+n+'</span><s>'+brl((Number(x.p.custo)||0)*m)+'</s> → <b>'+brl(x.est*m)+'</b></div>').join('')},
         {h:'',cls:'act w',f:x=>'<button class="btn sm" type="button" data-ceup="'+esc(x.p.id)+'">Aplicar</button>'}],X)+'</div>';})()
+   +(()=>{const T=custoPorTipo();if(!T.cand.length)return '';F.cusCat=F.cusCat||{};
+     T.cats.forEach(c=>{if(F.cusCat[c.c]==null)F.cusCat[c.c]=c.media!=null?Math.max(0,Math.round(c.media*1000)/10):Math.max(0,Math.round(T.geral*1000)/10);});
+     const est=p=>{const v=Number(F.cusCat[prodCat(p)])||0;return r2((Number(p.custo)||0)*(1+v/100));};
+     const L=T.cand.filter(p=>(Number(F.cusCat[prodCat(p)])||0)>0);F.cusTipo={T,L,est};
+     return '<div class="sec" style="margin:14px 0">'+wHd('Produtos sem preço novo (estimativa por tipo)','Estes produtos não vieram em nenhum pedido desde '+(T.D?dte(T.D):'o início')+' e não entraram na estimativa por linha. O sistema calcula o aumento médio de cada tipo pelos seus pedidos e já preenche o percentual. Você pode trocar qualquer número (0 = não mexer). Tudo fica marcado como “estimado” até chegar o preço real.')
+      +'<div class="tw"><table><thead><tr><th>Tipo</th><th class="r">Aumento médio visto</th><th class="r">Produtos sem preço novo</th><th class="r">% a aplicar</th></tr></thead><tbody>'
+      +T.cats.filter(c=>c.P.length).map(c=>'<tr><td><b>'+esc(c.nome.split(' (')[0])+'</b></td><td class="r">'+(c.media!=null?((c.media>=0?'+':'')+nbr(c.media*100,1)+'%<br><small style="color:var(--mu)">em '+nbr(c.E.length,0)+' produto(s)</small>'):'<small style="color:var(--mu)">sem dados<br>(sugerido: média geral '+nbr(T.geral*100,1)+'%)</small>')+'</td><td class="r">'+nbr(c.P.length,0)+'</td><td class="r"><input class="ctin r" type="number" step="0.1" min="0" data-cecat="'+c.c+'" value="'+esc(F.cusCat[c.c])+'" style="width:80px"> %</td></tr>').join('')
+      +'</tbody></table></div>'
+      +'<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Ver os '+nbr(L.length,0)+' produto(s) que vão mudar</summary>'
+      +tbl([{h:'Produto',f:p=>'<b>'+esc(p.nome)+'</b><br><span class="mdt">'+esc(medida(p))+'</span>'},{h:'Tipo',f:p=>'<small>'+esc(sbNome(prodCat(p)).split(' (')[0])+'</small>'},{h:'Custo atual',r:1,f:p=>brl(p.custo)},{h:'Custo estimado',r:1,f:p=>'<b>'+brl(est(p))+'</b> <small style="color:var(--mu)">+'+nbr(Number(F.cusCat[prodCat(p)])||0,1)+'%</small>'},{h:'Preços de venda',f:p=>M.map(([n,m])=>'<div class="pvl"><span>'+n+'</span><s>'+brl((Number(p.custo)||0)*m)+'</s> → <b>'+brl(est(p)*m)+'</b></div>').join('')}],L,{empty:'Nenhum produto com percentual maior que zero.'})+'</details>'
+      +(L.length?'<div style="margin-top:10px"><button class="btn" type="button" id="ct-all">Aplicar nos '+nbr(L.length,0)+' produto(s)</button></div>':'')+'</div>';})()
    +(()=>{const L=S.produtos.filter(p=>{if(!p.custoEst)return false;const h=custoHist(p.id),l=h[h.length-1];return !l||l.data<=(p.custoEst.ult||'');}).sort(prodSort);if(!L.length)return '';
      return '<p class="note" style="margin:10px 0">'+'<b>Custos estimados</b> (aguardando um pedido com o preço real): '+L.map(p=>esc(p.nome)+' '+esc(medida(p).split(' x ').slice(0,2).join(' x '))+' <span class="bd est">+'+nbr(p.custoEst.pct*100,1)+'%</span>').join(' · ')+'</p>';})()
    +'<p class="note">O sistema compara o <b>custo do cadastro</b> (base dos preços de venda) com o <b>último custo líquido</b> pago em um pedido Ortobom. Ao atualizar, o custo do cadastro muda e os preços de tabela (× '+nbr(M[0][1],2)+'), cartão (× '+nbr(M[1][1],2)+') e à vista (× '+nbr(M[2][1],2)+') acompanham na hora.</p>'
@@ -2966,6 +2987,7 @@ M.addEventListener('click',async e=>{
   if(D.cuf){F.cus.f=D.cuf;render();return;}
   if(D.cuup){custoAtualizar([D.cuup]);return;}
   if(D.ceup){const x=(F.cusEst||[]).find(y=>y.p.id===D.ceup);if(x)custoEstAplicar([x]);return;}
+  if(t.id==='ct-all'){const X=F.cusTipo;if(X&&X.L.length&&confirm('Aplicar o custo estimado por tipo em '+X.L.length+' produto(s)? Os preços de venda acompanham na hora.'))custoEstAplicar(X.L.map(p=>({p,base:Number(p.custo)||0,est:X.est(p),pct:(Number(F.cusCat[prodCat(p)])||0)/100,ev:[],ate:X.T.ate,ult:(()=>{const h=custoHist(p.id);return h.length?h[h.length-1].data:'';})(),tipo:sbNome(prodCat(p)).split(' (')[0]})));return;}
   if(t.id==='ce-all'){const X=F.cusEst||[];if(X.length&&confirm('Aplicar o custo estimado em '+X.length+' produto(s)? Os preços de venda acompanham na hora.'))custoEstAplicar(X);return;}
   if(D.chegou){chegadaDlg(D.chegou);return;}
   if(t.id==='cu-all'){const ids=S.produtos.filter(p=>{const h=custoHist(p.id),l=h[h.length-1];if(p.custoEst&&(!l||l.data<=(p.custoEst.ult||'')))return false;return l&&Math.abs(l.liq-(Number(p.custo)||0))>TOLC;}).map(p=>p.id);if(confirm('Atualizar o custo de '+ids.length+' produto(s) para o último custo pago? Os preços de venda mudam junto.'))custoAtualizar(ids);return;}
@@ -3050,6 +3072,7 @@ M.addEventListener('click',async e=>{
 });
 M.addEventListener('change',async e=>{
   const t=e.target,id=t.id;
+  if(t.dataset&&t.dataset.cecat){F.cusCat=F.cusCat||{};F.cusCat[t.dataset.cecat]=Math.max(0,Number(t.value)||0);const op=document.querySelector('.sec details[open]');render();if(op){const d2=document.querySelectorAll('.sec details');d2.forEach(x=>{if(/vão mudar/.test(x.textContent))x.open=true;});}return;}
   if(t.dataset&&t.dataset.ctf){const f=t.dataset.ctf,cc=byId('contas',t.dataset.row),val=f==='o'?t.value.trim():(f==='v'&&t.value===''&&cc&&cc.auto?null:(Number(t.value)||0));await ctSetCell(t.dataset.row,t.dataset.mm,{[f]:val});ctPatch();return;}
   if(t.closest&&t.closest('#ig')){if(t.dataset.igv!=null||t.dataset.igf==='lucro'){const v=numBR(t.value);t.value=v?nf2(v):'';}const d=igFromDom();if(d){await saveLocal('iago',$('#ig').dataset.id,d,false);igLive();}return;}
   if(t.closest&&t.closest('#dre-sheet')&&(t.dataset.drv||t.dataset.dxv!=null||t.dataset.dxn!=null||t.dataset.dxt!=null||t.dataset.dxi!=null)){const m=finCurMes();if(!m)return;const id=m.ano+'-'+m.mm,dd=dreDoc(id),D2=t.dataset;
