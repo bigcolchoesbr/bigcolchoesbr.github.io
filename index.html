@@ -2149,16 +2149,39 @@ function colBaseDados(){
   const L=[...G.values()].sort((a,b)=>Number(a.k)-Number(b.k)).map(g=>{const C=sum(g.colchao,x=>x.livre),B=sum(g.base,x=>x.livre),J=sum(g.conj,x=>x.livre),ideal=Math.round(C*prop),dif=B-ideal;return Object.assign(g,{C,B,J,ideal,dif});});
   return{L,prop,vc,vb,lim,padrao:vc<5};
 }
+/* base usada com cada colchão: cfg/basepar.m = { 'LINHA COLCHAO|1.38': 'LINHA BASE', 'LINHA COLCHAO': 'LINHA BASE' }; sem escolha, vale a dos kits */
+function bpKits(){const o={};S.kits.forEach(k=>{const P=(k.itens||[]).map(i=>byId('produtos',i.id)).filter(Boolean),C=P.filter(p=>cbTipo(p)==='colchao'),B=P.filter(p=>cbTipo(p)==='base');
+  C.forEach(c=>B.forEach(b=>{const l=(Number(c.larg)||0).toFixed(2);[linhaDe(c)+'|'+l,linhaDe(c)].forEach(key=>{o[key]=o[key]||{};o[key][linhaDe(b)]=(o[key][linhaDe(b)]||0)+(key.includes('|')&&Math.abs((Number(b.larg)||0)-(Number(c.larg)||0))<0.011?2:1);});}));});
+  const r={};Object.keys(o).forEach(k=>{r[k]=Object.entries(o[k]).sort((a,b)=>b[1]-a[1])[0][0];});return r;}
+function bpGet(lc,l,K){const m=((byId('cfg','basepar')||{}).m)||{};const a=lc+'|'+l;if(a in m)return m[a];if(lc in m)return m[lc];return K[a]||K[lc]||'';}
 function vColBase(){
-  const D=colBaseDados(),nm=k=>{const n=largNome(Number(k));return m2(Number(k))+(n?' · '+esc(n):'');};
-  const sit=g=>!g.C&&!g.B?'':g.dif>=2?dot('Base sobrando (+'+g.dif+'): não peça base','warn'):g.dif<=-2?dot('Faltam '+(-g.dif)+' base(s)','bad'):g.C||g.B?dot('Equilibrado','ok'):'';
-  const lista=(T,L)=>L.length?'<div style="margin-top:6px"><b style="font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)">'+T+'</b>'+tbl([{h:'Produto',f:x=>esc(up(x.p.nome))},{h:'Na loja',r:1,f:x=>nbr(x.loja,0)},{h:'A caminho',r:1,f:x=>x.cheg?nbr(x.cheg,0):'—'},{h:'Já vendido',r:1,f:x=>x.vend?nbr(x.vend,0):'—'},{h:'Livre',r:1,f:x=>'<b style="color:'+(x.livre>0?'var(--ok)':x.livre<0?'var(--bad)':'var(--mu)')+'">'+nbr(x.livre,0)+'</b>'}],L.slice().sort((a,b)=>b.livre-a.livre||prodSort(a.p,b.p)))+'</div>':'';
-  return '<p class="note">Para cada medida: colchões e bases <b>livres</b> = na loja + a caminho nos pedidos − já vendidos esperando entrega. '
-   +(D.padrao?'Ainda há poucas vendas para calcular a proporção, então uso <b>7 bases a cada 10 colchões</b>.':'Nos últimos 90 dias você vendeu <b>'+nbr(D.vc,0)+' colchões</b> e <b>'+nbr(D.vb,0)+' bases</b>: seus clientes levam <b>'+nbr(D.prop*10,1)+' bases a cada 10 colchões</b>.')
-   +' O “ideal de bases” usa essa proporção. Conjugados já vêm com base e ficam à parte.</p>'
-   +tbl([{h:'Medida',f:g=>'<b>'+nm(g.k)+'</b>'},{h:'Colchões livres',r:1,f:g=>'<b style="font-size:16px">'+nbr(g.C,0)+'</b>'},{h:'Bases livres',r:1,f:g=>'<b style="font-size:16px">'+nbr(g.B,0)+'</b>'},{h:'Ideal de bases',r:1,f:g=>nbr(g.ideal,0)},{h:'Conjugados',r:1,f:g=>g.J?nbr(g.J,0):'—'},{h:'Situação',f:sit}],D.L,{empty:'Nenhum colchão ou base no estoque nem a caminho.'})
-   +'<h2 style="margin-top:22px">Detalhe por medida</h2>'
-   +D.L.map(g=>'<details class="sec" style="margin:8px 0;padding:10px 14px"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+nm(g.k)+'</b><span style="color:var(--mu);font-size:13px">'+nbr(g.C,0)+' colchão(ões) · '+nbr(g.B,0)+' base(s)'+(g.J?' · '+nbr(g.J,0)+' conjugado(s)':'')+'</span>'+sit(g)+'</summary>'+lista('Colchões',g.colchao)+lista('Bases',g.base)+lista('Conjugados',g.conj)+'</details>').join('');
+  const D=colBaseDados(),K=bpKits(),nm=k=>{const n=largNome(Number(k));return m2(Number(k))+(n?' · '+esc(n):'');};
+  const linhaNome=(L,ln)=>{const x=L.find(y=>linhaDe(y.p)===ln);return x?up(x.p.nome):ln;};
+  const allBaseNames={};S.produtos.filter(p=>cbTipo(p)==='base').forEach(p=>{allBaseNames[linhaDe(p)]=up(p.nome);});
+  const rows=[];
+  D.L.forEach(g=>{
+    const CL=new Map();g.colchao.forEach(x=>{const ln=linhaDe(x.p);if(!CL.has(ln))CL.set(ln,{ln,nome:up(x.p.nome),livre:0,loja:0,cheg:0});const c=CL.get(ln);c.livre+=x.livre;c.loja+=x.loja;c.cheg+=x.cheg;});
+    const BL=new Map();g.base.forEach(x=>{const ln=linhaDe(x.p);if(!BL.has(ln))BL.set(ln,{ln,nome:up(x.p.nome),livre:0,loja:0,cheg:0});const b=BL.get(ln);b.livre+=x.livre;b.loja+=x.loja;b.cheg+=x.cheg;});
+    const usa=new Map();[...CL.values()].forEach(c=>{c.base=bpGet(c.ln,g.k,K);if(c.base==='-')return;const kk=c.base||'';if(!usa.has(kk))usa.set(kk,[]);usa.get(kk).push(c);});
+    const keys=new Set([...BL.keys(),...[...usa.keys()].filter(x=>x)]);
+    [...keys].forEach(bl=>{const b=BL.get(bl),cs=usa.get(bl)||[],C=sum(cs,c=>Math.max(0,c.livre)),B=b?b.livre:0,ideal=Math.round(C*D.prop);
+      rows.push({k:g.k,base:b?b.nome:(allBaseNames[bl]||bl),cad:!!S.produtos.find(p=>cbTipo(p)==='base'&&linhaDe(p)===bl&&Math.abs((Number(p.larg)||0)-Number(g.k))<0.011),cs,C,B,ideal,dif:B-ideal});});
+    if(usa.get(''))rows.push({k:g.k,base:'',cs:usa.get(''),C:sum(usa.get(''),c=>Math.max(0,c.livre)),B:0,ideal:0,dif:0,sem:1});
+    g.CL=[...CL.values()];g.BL=[...BL.values()];
+  });
+  const sit=r=>r.sem?dot('Escolha a base abaixo','warn'):!r.cs.length?(r.B>0?dot('Nenhum colchão usa: '+nbr(r.B,0)+' parada(s)','warn'):''):r.dif>=2?dot('Sobrando (+'+r.dif+'): não peça','warn'):(r.dif<=-2||(r.B<=0&&r.ideal>=1))?dot('Faltam '+Math.max(1,-r.dif)+(r.cad?'':' · sem cadastro nessa medida'),'bad'):dot('Equilibrado','ok');
+  const csTxt=r=>r.cs.length?r.cs.map(c=>'<span style="white-space:nowrap">'+esc(c.nome)+' <b>'+nbr(c.livre,0)+'</b></span>').join('<br>'):'<small style="color:var(--mu)">—</small>';
+  let h='<p class="note">Cada <b>base</b> (nome, cor e medida) ao lado dos <b>colchões que você vende com ela</b>. Livres = na loja + a caminho − já vendidos esperando entrega. '
+   +(D.padrao?'Ainda há poucas vendas para calcular a proporção, então uso <b>7 bases a cada 10 colchões</b>.':'Nos últimos 90 dias seus clientes levaram <b>'+nbr(D.prop*10,1)+' bases a cada 10 colchões</b>; o “ideal” usa essa proporção.')
+   +' Para trocar a base de um colchão, use a lista <b>“Qual base vai com cada colchão”</b> mais abaixo.</p>';
+  h+=tbl([{h:'Medida',f:r=>'<b>'+nm(r.k)+'</b>'},{h:'Base',f:r=>r.sem?'<i style="color:var(--mu)">sem base definida</i>':'<b>'+esc(r.base)+'</b>'+(r.cad?'':' <small style="color:var(--bad)">(não cadastrada nessa medida)</small>')},
+    {h:'Colchões que usam (livres)',f:csTxt},{h:'Colchões',r:1,f:r=>nbr(r.C,0)},{h:'Bases livres',r:1,f:r=>r.sem?'—':'<b style="font-size:15px">'+nbr(r.B,0)+'</b>'},{h:'Ideal',r:1,f:r=>r.sem||!r.cs.length?'—':nbr(r.ideal,0)},{h:'Situação',f:sit}],rows,{empty:'Nenhum colchão ou base no estoque nem a caminho.'});
+  const conj=D.L.filter(g=>g.J);if(conj.length)h+='<p class="note" style="margin-top:8px">Conjugados (já vêm com base): '+conj.map(g=>nm(g.k)+': <b>'+nbr(g.J,0)+'</b>').join(' · ')+'</p>';
+  h+='<h2 style="margin-top:22px">Qual base vai com cada colchão</h2><p class="note">Vale para a medida da linha. “Igual aos kits” usa a base que está montada nos seus kits.</p>'
+   +D.L.filter(g=>g.CL.length).map(g=>{const opts=Object.entries(allBaseNames).sort((a,b)=>a[1]<b[1]?-1:1);
+     return '<div class="sec" style="margin:8px 0;padding:10px 14px"><b>'+nm(g.k)+'</b>'+g.CL.sort((a,b)=>a.nome<b.nome?-1:1).map(c=>{const cur=bpGet(c.ln,g.k,K),m=((byId('cfg','basepar')||{}).m)||{},manual=(c.ln+'|'+g.k) in m||c.ln in m;
+       return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed var(--line)"><span style="flex:1;min-width:180px">'+esc(c.nome)+' <small style="color:var(--mu)">'+nbr(c.livre,0)+' livre(s)</small></span><select class="ctin" data-bpar="'+esc(c.ln+'|'+g.k)+'" style="min-width:230px"><option value="__kit">Igual aos kits'+(K[c.ln+'|'+g.k]||K[c.ln]?' ('+esc(allBaseNames[K[c.ln+'|'+g.k]||K[c.ln]]||'')+')':'')+'</option><option value="-"'+(manual&&cur==='-'?' selected':'')+'>Vendo sem base</option>'+opts.map(([ln,n])=>'<option value="'+esc(ln)+'"'+(manual&&cur===ln?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>';}).join('')+'</div>';}).join('');
+  return h;
 }
 function vEstAnalise(){
   const A=estAnalise(),R=A.rows.slice().sort((a,b)=>(b.faltando>0)-(a.faltando>0)||(b.vendTot>0)-(a.vendTot>0)||prodSort(a.p,b.p));
@@ -3139,6 +3162,7 @@ M.addEventListener('click',async e=>{
 });
 M.addEventListener('change',async e=>{
   const t=e.target,id=t.id;
+  if(t.dataset&&t.dataset.bpar){const c=byId('cfg','basepar')||{},m=Object.assign({},c.m||{}),k=t.dataset.bpar;if(t.value==='__kit')delete m[k];else m[k]=t.value;await save('cfg','basepar',{m});toast('Base atualizada.');return;}
   if(t.dataset&&t.dataset.cecat){F.cusCat=F.cusCat||{};F.cusCat[t.dataset.cecat]=Math.max(0,Number(t.value)||0);const op=document.querySelector('.sec details[open]');render();if(op){const d2=document.querySelectorAll('.sec details');d2.forEach(x=>{if(/vão mudar/.test(x.textContent))x.open=true;});}return;}
   if(t.dataset&&t.dataset.ctf){const f=t.dataset.ctf,cc=byId('contas',t.dataset.row),val=f==='o'?t.value.trim():(f==='v'&&t.value===''&&cc&&cc.auto?null:(Number(t.value)||0));await ctSetCell(t.dataset.row,t.dataset.mm,{[f]:val});ctPatch();return;}
   if(t.closest&&t.closest('#ig')){if(t.dataset.igv!=null||t.dataset.igf==='lucro'){const v=numBR(t.value);t.value=v?nf2(v):'';}const d=igFromDom();if(d){await saveLocal('iago',$('#ig').dataset.id,d,false);igLive();}return;}
