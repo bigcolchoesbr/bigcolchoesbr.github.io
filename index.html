@@ -564,6 +564,7 @@ body.edit .dash>.blk{outline-offset:2px}
 .kit{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold2);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .kit-h{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.kit-h b{font-size:15px}
 .kit-i{display:grid;gap:4px;font-size:13.5px}.kit-i small{color:var(--mu)}.kit-i .pq{font-weight:700;color:var(--goldtx)}
+.ko-l{max-height:60vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px;user-select:none}.ko-r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--card,#fff)}.ko-r:last-child{border-bottom:0}.ko-r b{flex:1;font-size:14px}.ko-h{cursor:grab;font-size:20px;line-height:1;padding:6px 8px;color:var(--mu);touch-action:none;border-radius:6px}.ko-h:hover{background:var(--hl)}.ko-n{width:54px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit}.ko-drag{background:var(--hl);box-shadow:0 6px 18px rgba(0,0,0,.15);position:relative;z-index:2}
 .kit-ord{display:inline-flex;align-items:center;gap:2px;margin-right:8px;vertical-align:middle}.kob{border:1px solid var(--line);background:var(--card,#fff);border-radius:6px;width:26px;height:24px;font-size:11px;line-height:1;cursor:pointer;color:var(--ink);padding:0}.kob:disabled{opacity:.3;cursor:default}.kob:not(:disabled):hover{background:var(--hl)}.kon{font-size:12px;min-width:22px;text-align:center;color:var(--mu)}.kit-h>b{flex:1;text-align:left}
 .kit-t{overflow-x:auto;margin:0 -4px}.kit-t table{width:100%;border-collapse:collapse;font-size:13px}.kit-t th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600;text-align:left;padding:4px;border-bottom:1px solid var(--line)}.kit-t th.r,.kit-t td.r{text-align:right;white-space:nowrap}.kit-t td{padding:2px 4px;vertical-align:top}.kit-t tr.nm td{padding-top:7px}.kit-t tr.pr td{padding-bottom:7px;border-bottom:1px dashed var(--line);font-size:13px}.kit-t tr:last-child td{border-bottom:0}.kit-t td small{color:var(--mu)}.kit-t .pq{font-weight:700;color:var(--goldtx)}.kit-t tr.pr td:last-child{font-weight:700;color:var(--goldtx)}.kit-t tr.nm td{font-weight:600}.kit-n{display:block;font-size:11.5px;color:var(--mu);margin:6px 4px 0}
 .kit-p{display:grid;gap:5px}
@@ -937,9 +938,11 @@ function vResumo(){
      +'</div>'; }
   /* montagem */
   const ord=layOrder();
-  const ed=id=>{const b=BLOCKS.find(x=>x[0]===id),sz=laySize(id);return '<div class="ed"><b>'+esc(b[1])+'</b><span class="grow"></span><button class="btn alt sm" type="button" data-mv="'+id+'" data-d="-1" title="Subir">↑</button><button class="btn alt sm" type="button" data-mv="'+id+'" data-d="1" title="Descer">↓</button><select class="ctin" data-sz="'+id+'" aria-label="Tamanho">'+SZ.map(s=>'<option value="'+s[0]+'"'+(s[0]===sz?' selected':'')+'>'+s[1]+'</option>').join('')+'</select><button class="btn alt sm" type="button" data-hd="'+id+'">Ocultar</button></div>';};
   const vis=ord.filter(id=>!LAY.hidden.includes(id));
-  const cfgBox=edit?'<div class="pcfg"><div class="sh"><div><h2>Personalizar painel</h2><p>Marque os quadros que quer ver. Use ↑ ↓ para mudar a ordem e escolha o tamanho de cada um. Fica salvo para todos os aparelhos.</p></div><div style="display:flex;gap:8px"><button class="btn alt sm" type="button" id="b-lay0">Restaurar padrão</button><button class="btn sm" type="button" id="b-edit">Concluir</button></div></div><div class="pck">'+BLOCKS.map(b=>'<button type="button" class="pcb'+(LAY.hidden.includes(b[0])?'':' on')+'" data-hd="'+b[0]+'"><i>'+(LAY.hidden.includes(b[0])?'':'✓')+'</i><span><b>'+esc(b[1])+'</b><small>'+esc(b[3])+'</small></span></button>').join('')+'</div></div>':'';
+  const ed=id=>{const b=BLOCKS.find(x=>x[0]===id),sz=laySize(id);return '<div class="ed"><b>'+esc(b[1])+'</b><span class="grow"></span><select class="ctin" data-sz="'+id+'" aria-label="Tamanho">'+SZ.map(s=>'<option value="'+s[0]+'"'+(s[0]===sz?' selected':'')+'>'+s[1]+'</option>').join('')+'</select><button class="btn alt sm" type="button" data-hd="'+id+'">Ocultar</button></div>';};
+  const cfgBox=edit?'<div class="pcfg"><div class="sh"><div><h2>Personalizar painel</h2><p>Marque os quadros que quer ver e escolha o tamanho de cada um. Para mudar a ordem, arraste pela alça ⠿ na lista “Ordem dos quadros”. Fica salvo para todos os aparelhos.</p></div><div style="display:flex;gap:8px"><button class="btn alt sm" type="button" id="b-lay0">Restaurar padrão</button><button class="btn sm" type="button" id="b-edit">Concluir</button></div></div><div class="pck">'+BLOCKS.map(b=>'<button type="button" class="pcb'+(LAY.hidden.includes(b[0])?'':' on')+'" data-hd="'+b[0]+'"><i>'+(LAY.hidden.includes(b[0])?'':'✓')+'</i><span><b>'+esc(b[1])+'</b><small>'+esc(b[3])+'</small></span></button>').join('')+'</div>'
+     +(vis.length>1?'<h3 style="margin:14px 0 6px;font-size:14px">Ordem dos quadros</h3><div class="ko-l" data-dsort="painel" style="max-height:none">'+vis.map((id,i)=>'<div class="ko-r" data-dk="'+id+'">'+DH+'<span class="mn-n">'+(i+1)+'</span><b>'+esc(BLOCKS.find(x=>x[0]===id)[1])+'</b></div>').join('')+'</div>':'')+'</div>':'';
+  DSORT.painel=keys=>{LAY.order=keys.concat(layOrder().filter(x=>!keys.includes(x)));saveLay();render();};
   return '<div class="rs-hd"><div><h1>Resumo</h1><p class="lead" style="margin:0">'+esc(lab)+(R.maq?' · '+esc(mqName(R.maq)):'')+(R.prod?' · produto: '+esc(R.prod):'')+'</p></div></div>'
    +'<div class="bar">'+sel('r-ano',anoOpts(),R.ano,'Ano')+sel('r-mes',mesOpts(),R.mes,'Mês')+sel('r-maq',maqOpts(true),R.maq,'Maquininha')+inp('r-prod',R.prod,'Produto ou medida','search','Ex.: Fit ou 1,38')+'<div class="grow"></div>'+(edit?'':'<button class="btn alt sm" type="button" id="b-edit">⚙ Personalizar painel</button>')+'</div>'
    +cfgBox
@@ -2583,9 +2586,9 @@ function drawMenu(){
 }
 function menuDlg(){
   let ord=menuOrdem(),hid=(menuCfg().hidden||[]).slice();
-  openDlg('<div id="mn-w"><h2>Organizar menu</h2><p class="note">Use as setas para mudar a ordem. Desmarque “Mostrar” para esconder um item que você não usa: ele continua funcionando e pode voltar quando quiser.</p><div id="mn-l"></div><div class="foot"><button type="button" class="btn alt" data-mreset>Voltar ao padrão</button><button type="button" class="btn alt" data-mclose>Cancelar</button><button type="button" class="btn" data-msave>Salvar</button></div></div>',d=>{
-    const w=$('#mn-w',d);
-    const draw=()=>{$('#mn-l',d).innerHTML=ord.map((k,i)=>'<div class="mn-r'+(hid.includes(k)?' off':'')+'"><span class="mn-n">'+(i+1)+'</span><b>'+esc(MENU.find(x=>x[0]===k)[1])+'</b><button type="button" class="btn alt sm" data-mu="'+i+'"'+(i===0?' disabled':'')+' aria-label="Subir">↑</button><button type="button" class="btn alt sm" data-md="'+i+'"'+(i===ord.length-1?' disabled':'')+' aria-label="Descer">↓</button><label class="f chk"><input type="checkbox" data-mh="'+k+'"'+(hid.includes(k)?'':' checked')+'> Mostrar</label></div>').join('');};
+  openDlg('<div id="mn-w"><h2>Organizar menu</h2><p class="note">Arraste pela alça <b>⠿</b> para mudar a ordem. Desmarque “Mostrar” para esconder um item que você não usa: ele continua funcionando e pode voltar quando quiser.</p><div id="mn-l" data-dsort="menu"></div><div class="foot"><button type="button" class="btn alt" data-mreset>Voltar ao padrão</button><button type="button" class="btn alt" data-mclose>Cancelar</button><button type="button" class="btn" data-msave>Salvar</button></div></div>',d=>{
+    const w=$('#mn-w',d);DSORT.menu=keys=>{ord=keys;draw();};
+    const draw=()=>{$('#mn-l',d).innerHTML=ord.map((k,i)=>'<div class="mn-r'+(hid.includes(k)?' off':'')+'" data-dk="'+k+'">'+DH+'<span class="mn-n">'+(i+1)+'</span><b>'+esc(MENU.find(x=>x[0]===k)[1])+'</b><label class="f chk"><input type="checkbox" data-mh="'+k+'"'+(hid.includes(k)?'':' checked')+'> Mostrar</label></div>').join('');};
     w.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
       if(D.mu!=null){const i=+D.mu;[ord[i-1],ord[i]]=[ord[i],ord[i-1]];draw();}
       else if(D.md!=null){const i=+D.md;[ord[i+1],ord[i]]=[ord[i],ord[i+1]];draw();}
@@ -2635,6 +2638,31 @@ function kitItem(it){const a=it.t==='a'?byId('avulsos',it.id):byId('produtos',it
 const kitLin=(x,cc,d)=>x.q*x.custo*(cfg()[cc]||0)*(1-(d||0));
 function kitCalc(k){const L=(k.itens||[]).map(it=>Object.assign({q:Number(it.qtd)||1},kitItem(it))),custo=sum(L,x=>x.q*x.custo),d=Math.min(Math.max((Number(k.desc)||0)/100,0),1),m=cfg(),o={L,custo,d};PCOL.forEach(([c])=>{o[c]=custo*m[c];o[c+'F']=o[c]*(1-d);});return o;}
 const kitOrd=()=>S.kits.slice().sort((a,b)=>{const x=a.ordem==null?1e9:Number(a.ordem),y=b.ordem==null?1e9:Number(b.ordem);return x-y||(a.nome<b.nome?-1:a.nome>b.nome?1:0);});
+/* ===== arrastar para mudar a ordem (genérico) =====
+   container: [data-dsort="tipo"]; linhas: [data-dk="chave"]; alça: .dh ; ao soltar chama DSORT[tipo](chaves) */
+const DSORT={};
+(()=>{let dr=null;const rowsOf=box=>[...box.querySelectorAll('[data-dk]')].filter(r=>r.closest('[data-dsort]')===box);
+  document.addEventListener('pointerdown',e=>{const h=e.target.closest('.dh');if(!h)return;const row=h.closest('[data-dk]'),box=row&&row.closest('[data-dsort]');if(!box)return;e.preventDefault();dr={row,box,start:rowsOf(box).map(r=>r.dataset.dk).join('|')};row.classList.add('ko-drag');try{h.setPointerCapture(e.pointerId);}catch(_){}});
+  document.addEventListener('pointermove',e=>{if(!dr)return;e.preventDefault();
+    for(const r of rowsOf(dr.box)){if(r===dr.row)continue;const b=r.getBoundingClientRect();if(e.clientY>=b.top&&e.clientY<=b.bottom){if(e.clientY>b.top+b.height/2)r.after(dr.row);else r.before(dr.row);break;}}
+    const sc=dr.box.closest('.ko-l,#dlg')||null;if(e.clientY<60){(sc||window).scrollBy(0,-14);}else if(e.clientY>innerHeight-60){(sc||window).scrollBy(0,14);}},{passive:false});
+  const end=()=>{if(!dr)return;const d=dr;dr=null;d.row.classList.remove('ko-drag');const keys=rowsOf(d.box).map(r=>r.dataset.dk);if(keys.join('|')!==d.start&&DSORT[d.box.dataset.dsort])DSORT[d.box.dataset.dsort](keys);};
+  document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);})();
+const DH='<span class="dh ko-h" title="Arrastar para mudar a ordem">⠿</span>';
+function kitOrganizar(){
+  let L=kitOrd().map(k=>k.id);
+  openDlg('<h2>Organizar kits</h2><p class="note">Arraste pela alça <b>⠿</b> até a posição certa, igual à ordem da loja. Ou digite o número da posição e aperte Enter. Depois clique em <b>Salvar ordem</b>.</p><div id="ko-l" class="ko-l"></div><div class="foot"><button class="btn alt" type="button" data-close>Cancelar</button><button class="btn" type="button" id="ko-ok">Salvar ordem</button></div>',d=>{
+    $('#dlg').style.maxWidth='560px';const box=$('#ko-l',d);box.dataset.dsort='kits';DSORT.kits=keys=>{L=keys;draw();};
+    const draw=()=>{box.innerHTML=L.map((id,i)=>{const k=byId('kits',id);return '<div class="ko-r" data-ko="'+esc(id)+'" data-dk="'+esc(id)+'">'+DH+'<input class="ko-n" type="number" min="1" max="'+L.length+'" value="'+(i+1)+'" inputmode="numeric"><b>'+esc(k?k.nome:id)+'</b></div>';}).join('');};
+    draw();
+    const moveTo=(id,j)=>{const i=L.indexOf(id);if(i<0)return;j=Math.max(0,Math.min(L.length-1,j));L.splice(i,1);L.splice(j,0,id);draw();};
+    box.addEventListener('change',e=>{const n=e.target.closest('.ko-n');if(!n)return;moveTo(n.closest('.ko-r').dataset.ko,(Math.round(Number(n.value))||1)-1);});
+    box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.ko-n')){e.preventDefault();e.target.blur();}});
+    $('#ko-ok',d).onclick=async()=>{const b=$('#ko-ok',d);b.disabled=true;b.textContent='Salvando…';
+      for(let n=0;n<L.length;n++){const o=byId('kits',L[n]);if(!o)continue;const v=(n+1)*10;if(Number(o.ordem)!==v){const x=Object.assign({},o);delete x.id;x.ordem=v;await save('kits',o.id,x);}}
+      closeDlg();toast('Ordem dos kits salva.');};
+  });
+}
 async function kitMover(id,dir){
   const K=kitOrd(),i=K.findIndex(k=>k.id===id);if(i<0)return;let j=dir==='top'?0:dir==='end'?K.length-1:i+(dir==='up'?-1:1);if(j<0||j>=K.length||j===i)return;
   const [k]=K.splice(i,1);K.splice(j,0,k);
@@ -2642,8 +2670,8 @@ async function kitMover(id,dir){
 }
 function vKits(){
   const K=kitOrd();
-  return '<div class="bar"><p class="note" style="margin:0;flex:1;min-width:220px">Monte kits com qualquer produto do cadastro ou preço avulso (colchão, base, travesseiros, protetores…). O preço do kit é a soma dos preços de venda, com desconto opcional. Use ▲ ▼ para deixar na <b>mesma ordem da loja</b>: a tela e o PDF seguem essa ordem.</p><button class="btn w" type="button" id="k-new">Montar novo kit</button>'+(K.length?'<button class="btn alt" type="button" id="k-pdfall">PDF de todos os kits</button>':'')+'</div>'
-   +(K.length?'<div class="kitg">'+K.map(k=>{const c=kitCalc(k);const pos=K.indexOf(k);return '<div class="kit"><div class="kit-h"><span class="kit-ord w"><button type="button" class="kob" data-kmv="up" data-kid="'+esc(k.id)+'" title="Subir"'+(pos===0?' disabled':'')+'>▲</button><b class="kon">'+(pos+1)+'º</b><button type="button" class="kob" data-kmv="down" data-kid="'+esc(k.id)+'" title="Descer"'+(pos===K.length-1?' disabled':'')+'>▼</button></span><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
+  return '<div class="bar"><p class="note" style="margin:0;flex:1;min-width:220px">Monte kits com qualquer produto do cadastro ou preço avulso (colchão, base, travesseiros, protetores…). O preço do kit é a soma dos preços de venda, com desconto opcional. Em <b>Organizar kits</b> você arrasta os kits para a mesma ordem da loja: a tela e o PDF seguem essa ordem.</p><button class="btn w" type="button" id="k-new">Montar novo kit</button>'+(K.length>1?'<button class="btn alt w" type="button" id="k-org">Organizar kits</button>':'')+''+(K.length?'<button class="btn alt" type="button" id="k-pdfall">PDF de todos os kits</button>':'')+'</div>'
+   +(K.length?'<div class="kitg">'+K.map(k=>{const c=kitCalc(k);const pos=K.indexOf(k);return '<div class="kit"><div class="kit-h"><span class="kit-ord"><b class="kon">'+(pos+1)+'º</b></span><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
      +'<div class="kit-t"><table><thead><tr>'+PCOL.map(([cc,n])=>'<th class="r">'+n+'</th>').join('')+'</tr></thead><tbody>'+c.L.map(x=>'<tr class="nm"><td colspan="'+PCOL.length+'"><span class="pq">'+nbr(x.q,0)+'×</span> '+esc(x.nome)+' <small>'+esc(x.med)+'</small>'+(x.av?' <span class="bd pos">avulso</span>':'')+(x.ok?'':' <span class="bd neg">removido do cadastro</span>')+'</td></tr><tr class="pr">'+PCOL.map(([cc])=>'<td class="r">'+brl(kitLin(x,cc,c.d))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(c.L.length>1?'<small class="kit-n">Preço de cada item dentro do kit'+(c.d?' (já com o desconto)':'')+'. Para tirar um item, é só diminuir o valor dele do total.</small>':'')+'</div>'
      +'<div class="kit-p">'+PCOL.map(([cc,n])=>'<div><span>'+n+'</span>'+(c.d?'<s>'+brl(c[cc])+'</s>':'')+'<b>'+brl(c[cc+'F'])+'</b></div>').join('')+'</div>'
      +'<small class="kit-c">Custo '+brl(c.custo)+' · lucro bruto à vista '+brl(c.avistaF-c.custo)+(k.obs?' · '+esc(k.obs):'')+'</small>'
@@ -2754,8 +2782,9 @@ const FBL=[['hero','Painel de saúde financeira (topo)'],['pe','Ponto de equilí
 const finLay=()=>Object.assign({order:[],hidden:[]},byId('cfg','finlay')||{});
 const finOrd=fl=>{const o=fl.order||[],ix=k=>{const i=o.indexOf(k);return i<0?100+FBL.findIndex(x=>x[0]===k):i;};return FBL.map(x=>x[0]).filter(k=>k!=='hero').sort((a,b)=>ix(a)-ix(b));};
 function finCustPanel(fl){
-  const h=fl.hidden||[],ord=finOrd(fl),row=(k,i,n)=>'<div class="mn-r'+(h.includes(k)?' off':'')+'"><span class="mn-n">'+(k==='hero'?'★':i+1)+'</span><b>'+esc(FBL.find(x=>x[0]===k)[1])+'</b>'+(k==='hero'?'<span></span><span></span>':'<button type="button" class="btn alt sm" data-fbu="'+k+'"'+(i===0?' disabled':'')+' aria-label="Subir">↑</button><button type="button" class="btn alt sm" data-fbd="'+k+'"'+(i===n-1?' disabled':'')+' aria-label="Descer">↓</button>')+'<label class="f chk"><input type="checkbox" data-fbh="'+k+'"'+(h.includes(k)?'':' checked')+(CAN?'':' disabled')+'> Mostrar</label></div>';
-  return '<div class="pcfg"><div class="sh"><div><h2>Personalizar o Financeiro</h2><p>Escolha o que aparece na tela e no PDF, e em que ordem. Fica salvo para as próximas vezes.</p></div><button class="btn sm" type="button" id="f-cust">Pronto</button></div>'+row('hero',0,1)+ord.map((k,i)=>row(k,i,ord.length)).join('')+'</div>';
+  const h=fl.hidden||[],ord=finOrd(fl),row=(k,i,n)=>'<div class="mn-r'+(h.includes(k)?' off':'')+'"'+(k==='hero'?'':' data-dk="'+k+'"')+'>'+(k==='hero'||!CAN?'<span class="ko-h" style="visibility:hidden">⠿</span>':DH)+'<span class="mn-n">'+(k==='hero'?'★':i+1)+'</span><b>'+esc(FBL.find(x=>x[0]===k)[1])+'</b>'+'<label class="f chk"><input type="checkbox" data-fbh="'+k+'"'+(h.includes(k)?'':' checked')+(CAN?'':' disabled')+'> Mostrar</label></div>';
+  DSORT.fin=async keys=>{const f2=finLay();await saveLocal('cfg','finlay',{order:keys,hidden:f2.hidden||[]});};
+  return '<div class="pcfg" data-dsort="fin"><div class="sh"><div><h2>Personalizar o Financeiro</h2><p>Escolha o que aparece na tela e no PDF. Arraste pela alça ⠿ para mudar a ordem. Fica salvo para as próximas vezes.</p></div><button class="btn sm" type="button" id="f-cust">Pronto</button></div>'+row('hero',0,1)+ord.map((k,i)=>row(k,i,ord.length)).join('')+'</div>';
 }
 async function finPdf(){
   try{if(!FIN){toast('Abra o Financeiro primeiro.',true);return;}
@@ -3008,6 +3037,7 @@ M.addEventListener('click',async e=>{
   if(D.tst){F.tab.est=!F.tab.est;render();return;}
   if(t.id==='k-new'){kitForm();return;}
   if(t.id==='k-pdfall'){kitPdf(kitOrd().map(k=>k.id));return;}
+  if(t.id==='k-org'){kitOrganizar();return;}
   if(D.kmv){const b=t.closest('[data-kmv]');if(b)b.disabled=true;kitMover(D.kid,D.kmv);return;}
   if(D.kpdf){kitPdf([D.kpdf]);return;}
   if(D.kedit){kitForm(D.kedit);return;}
