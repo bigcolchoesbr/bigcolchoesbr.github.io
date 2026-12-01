@@ -564,6 +564,7 @@ body.edit .dash>.blk{outline-offset:2px}
 .kit{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold2);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .kit-h{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.kit-h b{font-size:15px}
 .kit-i{display:grid;gap:4px;font-size:13.5px}.kit-i small{color:var(--mu)}.kit-i .pq{font-weight:700;color:var(--goldtx)}
+.kit-ord{display:inline-flex;align-items:center;gap:2px;margin-right:8px;vertical-align:middle}.kob{border:1px solid var(--line);background:var(--card,#fff);border-radius:6px;width:26px;height:24px;font-size:11px;line-height:1;cursor:pointer;color:var(--ink);padding:0}.kob:disabled{opacity:.3;cursor:default}.kob:not(:disabled):hover{background:var(--hl)}.kon{font-size:12px;min-width:22px;text-align:center;color:var(--mu)}.kit-h>b{flex:1;text-align:left}
 .kit-t{overflow-x:auto;margin:0 -4px}.kit-t table{width:100%;border-collapse:collapse;font-size:13px}.kit-t th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600;text-align:left;padding:4px;border-bottom:1px solid var(--line)}.kit-t th.r,.kit-t td.r{text-align:right;white-space:nowrap}.kit-t td{padding:2px 4px;vertical-align:top}.kit-t tr.nm td{padding-top:7px}.kit-t tr.pr td{padding-bottom:7px;border-bottom:1px dashed var(--line);font-size:13px}.kit-t tr:last-child td{border-bottom:0}.kit-t td small{color:var(--mu)}.kit-t .pq{font-weight:700;color:var(--goldtx)}.kit-t tr.pr td:last-child{font-weight:700;color:var(--goldtx)}.kit-t tr.nm td{font-weight:600}.kit-n{display:block;font-size:11.5px;color:var(--mu);margin:6px 4px 0}
 .kit-p{display:grid;gap:5px}
 .kit-p>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;min-width:0;display:flex;align-items:baseline;gap:10px}
@@ -2633,10 +2634,16 @@ async function tabelaPdf(){
 function kitItem(it){const a=it.t==='a'?byId('avulsos',it.id):byId('produtos',it.id);return a?{nome:a.nome,med:medida(a),custo:Number(a.custo)||0,ok:1,av:it.t==='a'}:{nome:it.nome||'(item removido)',med:it.med||'—',custo:Number(it.custo)||0,ok:0,av:it.t==='a'};}
 const kitLin=(x,cc,d)=>x.q*x.custo*(cfg()[cc]||0)*(1-(d||0));
 function kitCalc(k){const L=(k.itens||[]).map(it=>Object.assign({q:Number(it.qtd)||1},kitItem(it))),custo=sum(L,x=>x.q*x.custo),d=Math.min(Math.max((Number(k.desc)||0)/100,0),1),m=cfg(),o={L,custo,d};PCOL.forEach(([c])=>{o[c]=custo*m[c];o[c+'F']=o[c]*(1-d);});return o;}
+const kitOrd=()=>S.kits.slice().sort((a,b)=>{const x=a.ordem==null?1e9:Number(a.ordem),y=b.ordem==null?1e9:Number(b.ordem);return x-y||(a.nome<b.nome?-1:a.nome>b.nome?1:0);});
+async function kitMover(id,dir){
+  const K=kitOrd(),i=K.findIndex(k=>k.id===id);if(i<0)return;let j=dir==='top'?0:dir==='end'?K.length-1:i+(dir==='up'?-1:1);if(j<0||j>=K.length||j===i)return;
+  const [k]=K.splice(i,1);K.splice(j,0,k);
+  for(let n=0;n<K.length;n++){const o=K[n],v=(n+1)*10;if(Number(o.ordem)!==v){const d=Object.assign({},o);delete d.id;d.ordem=v;await save('kits',o.id,d);}}
+}
 function vKits(){
-  const K=S.kits.slice().sort((a,b)=>a.nome<b.nome?-1:1);
-  return '<div class="bar"><p class="note" style="margin:0;flex:1;min-width:220px">Monte kits com qualquer produto do cadastro ou preço avulso (colchão, base, travesseiros, protetores…). O preço do kit é a soma dos preços de venda, com desconto opcional.</p><button class="btn w" type="button" id="k-new">Montar novo kit</button>'+(K.length?'<button class="btn alt" type="button" id="k-pdfall">PDF de todos os kits</button>':'')+'</div>'
-   +(K.length?'<div class="kitg">'+K.map(k=>{const c=kitCalc(k);return '<div class="kit"><div class="kit-h"><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
+  const K=kitOrd();
+  return '<div class="bar"><p class="note" style="margin:0;flex:1;min-width:220px">Monte kits com qualquer produto do cadastro ou preço avulso (colchão, base, travesseiros, protetores…). O preço do kit é a soma dos preços de venda, com desconto opcional. Use ▲ ▼ para deixar na <b>mesma ordem da loja</b>: a tela e o PDF seguem essa ordem.</p><button class="btn w" type="button" id="k-new">Montar novo kit</button>'+(K.length?'<button class="btn alt" type="button" id="k-pdfall">PDF de todos os kits</button>':'')+'</div>'
+   +(K.length?'<div class="kitg">'+K.map(k=>{const c=kitCalc(k);const pos=K.indexOf(k);return '<div class="kit"><div class="kit-h"><span class="kit-ord w"><button type="button" class="kob" data-kmv="up" data-kid="'+esc(k.id)+'" title="Subir"'+(pos===0?' disabled':'')+'>▲</button><b class="kon">'+(pos+1)+'º</b><button type="button" class="kob" data-kmv="down" data-kid="'+esc(k.id)+'" title="Descer"'+(pos===K.length-1?' disabled':'')+'>▼</button></span><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
      +'<div class="kit-t"><table><thead><tr>'+PCOL.map(([cc,n])=>'<th class="r">'+n+'</th>').join('')+'</tr></thead><tbody>'+c.L.map(x=>'<tr class="nm"><td colspan="'+PCOL.length+'"><span class="pq">'+nbr(x.q,0)+'×</span> '+esc(x.nome)+' <small>'+esc(x.med)+'</small>'+(x.av?' <span class="bd pos">avulso</span>':'')+(x.ok?'':' <span class="bd neg">removido do cadastro</span>')+'</td></tr><tr class="pr">'+PCOL.map(([cc])=>'<td class="r">'+brl(kitLin(x,cc,c.d))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(c.L.length>1?'<small class="kit-n">Preço de cada item dentro do kit'+(c.d?' (já com o desconto)':'')+'. Para tirar um item, é só diminuir o valor dele do total.</small>':'')+'</div>'
      +'<div class="kit-p">'+PCOL.map(([cc,n])=>'<div><span>'+n+'</span>'+(c.d?'<s>'+brl(c[cc])+'</s>':'')+'<b>'+brl(c[cc+'F'])+'</b></div>').join('')+'</div>'
      +'<small class="kit-c">Custo '+brl(c.custo)+' · lucro bruto à vista '+brl(c.avistaF-c.custo)+(k.obs?' · '+esc(k.obs):'')+'</small>'
@@ -2663,6 +2670,7 @@ function kitForm(id,dup){
     $('[data-close]',d).onclick=closeDlg;
     fm.onsubmit=async e=>{e.preventDefault();if(!IT.length){toast('Adicione pelo menos um item.',true);return;}
       const o={nome:up(fm.elements.nome.value.trim()),itens:IT.map(x=>{const y=kitItem(x);return{t:x.t,id:x.id,qtd:Number(x.qtd)||1,nome:y.nome,med:y.med,custo:y.custo};}),desc:Number(fm.elements.desc.value)||0,obs:fm.elements.obs.value.trim()};
+      if(k0&&!dup&&k0.ordem!=null)o.ordem=k0.ordem;else if(S.kits.some(x=>x.ordem!=null))o.ordem=dup&&k0&&k0.ordem!=null?Number(k0.ordem)+5:Math.max(...S.kits.map(x=>Number(x.ordem)||0))+10;
       closeDlg();if(await saveLocal('kits',id&&!dup?id:'k'+uid(),o))toast('Kit salvo.');};
     itens();
   });
@@ -2999,7 +3007,8 @@ M.addEventListener('click',async e=>{
   if(D.tcol){const c=F.tab.cols;F.tab.cols=PCOL.map(x=>x[0]).filter(x=>x===D.tcol?!c.includes(x):c.includes(x));render();return;}
   if(D.tst){F.tab.est=!F.tab.est;render();return;}
   if(t.id==='k-new'){kitForm();return;}
-  if(t.id==='k-pdfall'){kitPdf(S.kits.slice().sort((a,b)=>a.nome<b.nome?-1:1).map(k=>k.id));return;}
+  if(t.id==='k-pdfall'){kitPdf(kitOrd().map(k=>k.id));return;}
+  if(D.kmv){const b=t.closest('[data-kmv]');if(b)b.disabled=true;kitMover(D.kid,D.kmv);return;}
   if(D.kpdf){kitPdf([D.kpdf]);return;}
   if(D.kedit){kitForm(D.kedit);return;}
   if(D.kdup){kitForm(D.kdup,1);return;}
