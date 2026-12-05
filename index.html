@@ -1272,7 +1272,11 @@ const prodSort=(a,b)=>a.nome<b.nome?-1:a.nome>b.nome?1:((Number(a.larg)||0)-(Num
 const findProd=t=>{t=String(t||'').trim().toLowerCase();if(!t)return null;return S.produtos.find(p=>prodLabel(p).toLowerCase()===t)||S.produtos.find(p=>p.nome.toLowerCase()===t)||null;};
 function novaVenda(){return{vid:'',data:today(),cliente:'',sit:'estoque',obs:'',frete:0,outros:0,items:[{_id:null,produtoId:'',nome:'',qtd:1,custo:0,preco:0,tp:'cartao',sit:'estoque'}],pags:[{forma:'credito',maqId:(S.maquininhas.find(m=>m.id==='ton')||S.maquininhas[0]||{}).id||'',parc:1,valor:0}],orig:[]};}
 function vendaDe(it){
-  const pags=(it[0].pags&&it[0].pags.length)?it[0].pags.map(p=>Object.assign({},p)):pagsLegacy(it);
+  let pags=(it[0].pags&&it[0].pags.length)?it[0].pags.map(p=>Object.assign({},p)):pagsLegacy(it);
+  if(!(it[0].pags&&it[0].pags.length)){ // venda antiga: só parte foi no Split (ex.: Pix + cartão). Separa o que foi no Split do resto.
+    const vid0=it[0].vid||it[0].id,tw=splitGemeos(vid0,'sv_'+vid0,it[0].cliente,[it[0].data])[0],sv=tw?Number(tw.venda)||0:0,ps=pags.filter(p=>isSplit(p.maqId)),tot=sum(ps,p=>p.valor);
+    if(tw&&ps.length===1&&sv>0&&tot>sv+0.01){const t=String(it[0].pgto||'').toUpperCase(),f=t.includes('PIX')?'pix':t.includes('DINHEIRO')?'dinheiro':'';
+      ps[0].valor=sv;ps[0].forma="credito";pags.push(f?{forma:f,maqId:'dinheiro',parc:1,valor:r2(tot-sv)}:{forma:'credito',maqId:'',parc:1,valor:r2(tot-sv)});}}
   return{vid:it[0].vid||it[0].id,legacy:!it[0].vid&&!byId('split','sv_'+it[0].id),data:it[0].data,cliente:it[0].cliente,sit:it[0].sit||'',obs:it.map(v=>v.obs).filter(Boolean)[0]||'',frete:sum(it,v=>v.frete),outros:sum(it,v=>v.outros),
    items:it.map(v=>{const p=byId('produtos',v.baixaProd)||byId('produtos',v.produtoId)||S.produtos.find(x=>x.nome.toLowerCase()===String(v.produto).toLowerCase());return{_id:v.id,produtoId:p?p.id:'',nome:v.produto,qtd:Number(v.qtd)||1,custo:Number(v.custo)||0,preco:(Number(v.total)||0)/(Number(v.qtd)||1),tp:'',sit:v.sit||'',brinde:!!v.brinde};}),
    pags:pags.length?pags:[{forma:'credito',maqId:'',parc:1,valor:0}],orig:it};
@@ -1375,15 +1379,20 @@ async function salvarVenda(E){
     {const m=pr||old||{};if(m.larg!=null&&m.larg!==''){d.larg=Number(m.larg);d.comp=Number(m.comp);d.alt=Number(m.alt);}}
     if(!(await save('vendas',i._id||('v'+uid()),d)))return false;
   }
-  const sid='sv_'+vid,osp=byId('split',sid),managed=!E.vid||!E.legacy;
+  const sid='sv_'+vid,managed=!E.vid||!E.legacy;
   if(managed){const sv=sum(pags.filter(p=>isSplit(p.maqId)),p=>p.valor);
+    const gem=splitGemeos(vid,sid,E.cliente,[E.data].concat((E.orig||[]).map(o=>o.data))),osp=byId('split',sid)||gem[0]||null;
     if(sv>0)await save('split',sid,{data:E.data,cliente:E.cliente,venda:sv,baixado:osp?!!osp.baixado:false,pedido:osp?osp.pedido||'':'',obs:osp?osp.obs||'':'',vendaId:vid});
-    else if(osp)await del('split',sid);}
+    else if(byId('split',sid))await del('split',sid);
+    for(const g of gem)if(sv>0||g.vendaId===vid)await del('split',g.id);}
   return true;
 }
+// Lançamentos do Split da mesma venda com outro id (feitos à mão antes ou repetidos): a edição os absorve.
+function splitGemeos(vid,sid,cli,datas){const n=x=>up(String(x||'').trim()).normalize('NFD').replace(/[\u0300-\u036f]/g,''),c=n(cli),ds=new Set(datas.filter(Boolean));
+  return S.split.filter(r=>r.id!==sid&&(r.vendaId===vid||(!r.vendaId&&!/^sv_/.test(r.id)&&n(r.cliente)===c&&ds.has(r.data))));}
 async function excluirVenda(items){
   const done=new Set();
-  for(const v of items){const sid='sv_'+(v.vid||v.id);if(!done.has(sid)){done.add(sid);if(byId('split',sid))await del('split',sid);}await restauraBaixa(v);await del('vendas',v.id);}
+  for(const v of items){const sid='sv_'+(v.vid||v.id);if(!done.has(sid)){done.add(sid);if(byId('split',sid))await del('split',sid);for(const g of splitGemeos(v.vid||v.id,sid,v.cliente,[v.data]))await del('split',g.id);}await restauraBaixa(v);await del('vendas',v.id);}
 }
 function vendaDetalhe(data,cliente){
   const it=S.vendas.filter(v=>v.data===data&&v.cliente===cliente);
