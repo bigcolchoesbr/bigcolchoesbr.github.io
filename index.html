@@ -1694,37 +1694,28 @@ function docPdf(o){
       ch.forEach(l=>{if(l.dot){const B=BADGE[l.dot]||BADGE.mu;R(M+15,yy-0.4,6.5,6.5,3.25,B[0]);}if(l.t)T(l.t,M+15+l.ind,yy,s,l.b,PC.ink);yy-=LHt;});
       y-=h+14;i+=ch.length;ttl=ttl?ttl+' (continuação)':ttl;}};
   /* cartões de kit, iguais aos do sistema */
-  const kitsGrid=K=>{const KC={tabela:['0.145 0.31 0.561','0.925 0.945 0.984'],cartao:['0.42 0.239 0.627','0.953 0.937 0.984'],avista:['0.118 0.45 0.251','0.91 0.965 0.929']},g=10,P2=8,one=true,cw=TW,CW=72,FS=8;
-    const lay=k=>{const c=kitCalc(k),pill=c.d?nbr(c.d*100,1)+'% off':'',pwd=pill?pw(pill,7,1)+14:0,inner=cw-P2*2-3,nm=pwrap(k.nome,10.5,1,inner-(pill?pwd+6:0)-(one?3*CW:0),2);
-      const nameW=one?inner-3*CW-10:inner,its=c.L.map(x=>{const q=nbr(x.q,0)+'×',qw=Math.max(pw(q,FS,1),13)+4,med=x.med&&x.med!=='—'?x.med:'',L=pwrap(x.nome,FS,0,nameW-qw,2),room=nameW-qw-pw(L[L.length-1],FS,0)-5,mi=!!med&&pw(med,6.8,0)<=room;
-        return{x,q,qw,L,med,mi,h:8+(L.length-1)*10+(med&&!mi?8.5:0)+(one?0:10)+5};});
-      const b0=kitBase(k),l0=b0?r2(+b0.larg):0,vars=kitMedidas(k).filter(l=>l!==l0).map(l=>{const v=kitVar(k,l);return{l,c:kitCalc(v),x:(v.falta||[]).join(', '),med:v.med};});
-      const h=P2+nm.length*12.5+3+sum(its,t=>t.h)+3+(c.d?11:0)+14+(vars.length?13+vars.length*10.5+(vars.some(v=>v.x)?9:0):0)+(k.obs?12:0)+P2-2;return{k,c,pill,pwd,nm,its,h,vars};};
-    for(let i=0;i<K.length;i+=(one?1:2)){const row=K.slice(i,i+(one?1:2)).map(lay),rh=Math.max(...row.map(r=>r.h));need(rh);
-      row.forEach((r,j)=>{const x0=M+j*(cw+g),y0=y,c=r.c,xL=x0+P2+3,xR=x0+cw-P2,cx=[xR-2*CW,xR-CW,xR];
-        R(x0,y0-rh,cw,rh,10,PC.w,PC.line,0.8);R(x0,y0-rh,4,rh,[10,0,0,10],PC.gold2c);
-        let yy=y0-P2-8;r.nm.forEach((t,n)=>T(t,xL,yy-n*12.5,10.5,1,PC.ink));
-        if(r.pill)(()=>{const px=one?xL+pw(r.nm[0],10.5,1)+8:xR-r.pwd;R(px,yy-3.6,r.pwd,12.5,6.25,PC.okBg);T(r.pill,px+7,yy,7,1,PC.ok);})();
-        /* cabeçalho das colunas na mesma linha do nome do kit */
-        const hy=yy+1,bandIdx=pg.length,bandTop=hy+9;
-        PCOL.forEach(([cc,n2],n)=>TR(n2.toUpperCase(),cx[n]-1,hy,6.4,1,KC[cc][0],0.4));
-        yy-=(r.nm.length-1)*12.5+5;pg.push({line:1,x:xL,x2:xR,y:r2p(yy),col:PC.line,lw:0.5});yy-=1;
-        r.its.forEach((it,n)=>{const t0=yy,nb=t0-8;T(it.q,xL,nb,FS,1,PC.gold);it.L.forEach((t,m)=>T(t,xL+it.qw,nb-m*10,FS,0,PC.ink));
-          const ly=nb-(it.L.length-1)*10;if(it.mi)T(it.med,xL+it.qw+pw(it.L[it.L.length-1],FS,0)+5,ly,6.8,0,PC.mu);
-          let py=one?nb:ly-10;if(it.med&&!it.mi){T(pfit(it.med,6.8,0,(one?cx[0]-CW:xR)-xL-it.qw),xL+it.qw,ly-8.5,6.8,0,PC.mu);if(!one)py-=8.5;}
-          PCOL.forEach(([cc],m)=>{const av=cc==='avista';TR(nf2(kitLin(it.x,cc,c.d)),cx[m]-1,py,av?8.8:8.2,1,KC[cc][0]);});
-          yy=t0-it.h;if(n<r.its.length-1)pg.push({line:1,x:xL,x2:xR,y:r2p(yy+1),col:PC.line,lw:0.35});});
-        yy-=3;
-        if(c.d){T('Sem desconto',xL,yy-7,6.8,0,PC.mu);PCOL.forEach(([cc],m)=>{const st=nf2(c[cc]),sw=pw(st,6.8,0);T(st,cx[m]-1-sw,yy-7,6.8,0,PC.mu);pg.push({line:1,x:r2p(cx[m]-1-sw),x2:r2p(cx[m]-1),y:r2p(yy-4.8),col:PC.mu,lw:0.45});});yy-=11;}
-        const bh=13,by=yy-bh;T('TOTAL DO KIT (R$)',xL,by+4,6.6,1,PC.ink,0.5);
-        PCOL.forEach(([cc],m)=>{const av=cc==='avista';R(cx[m]-CW+5,by,CW-3,bh,4,KC[cc][0]);TR(nf2(c[cc+'F']),cx[m]-4,by+3.8,av?9:8.6,1,PC.w);});
-        /* faixas coloridas atrás de cada coluna (desenhadas por baixo do texto) */
-        pg.splice(bandIdx,0,...PCOL.map(([cc],m)=>({rr:1,x:cx[m]-CW+5,y:by,w:CW-3,h:bandTop-by,r:5,fill:KC[cc][1]})));
-        if(r.vars.length){let vy=by-11;T('O MESMO KIT EM OUTRAS MEDIDAS',xL,vy,6.2,1,PC.mu,0.4);vy-=3;pg.push({line:1,x:xL,x2:xR,y:r2p(vy),col:PC.line,lw:0.4});
-          r.vars.forEach(v=>{vy-=8.5;T(kmNome(v.l).toUpperCase()+(v.x?' *':''),xL,vy,7.6,1,PC.ink);if(v.med)T(v.med+' m',xL+pw(kmNome(v.l).toUpperCase()+(v.x?' *':''),7.6,1)+6,vy,7,0,PC.mu);PCOL.forEach(([cc],m)=>TR(nf2(v.c[cc+'F']),cx[m]-1,vy,cc==='avista'?8:7.6,1,KC[cc][0]));vy-=2;});
-          const fx=r.vars.filter(v=>v.x);if(fx.length)T(pfit('* Sem '+fx.map(v=>v.x+' ('+kmNome(v.l)+')').join('; ')+': não existe nessa medida.',6.4,0,xR-xL),xL,vy-7,6.4,0,PC.mu);}
-        if(r.k.obs)T(pfit(r.k.obs,7.2,0,xR-xL),xL,y0-rh+P2-1,7.2,0,PC.mu);});
-      y-=rh+8;}};
+  /* Kits no PDF: compacto, 2 colunas. Cada kit = nome + composição + uma linha por medida (total Tabela / Cartão / À vista). */
+  const kitsGrid=K=>{const KC={tabela:'0.145 0.31 0.561',cartao:'0.42 0.239 0.627',avista:'0.118 0.45 0.251'},g=8,cw=(TW-g)/2,P=7,CW=46,RH=10.4,nf0=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:0});
+    const lay=k=>{const b0=kitBase(k),l0=b0?r2(+b0.larg):0;let MS=b0?kitMedidas(k):[];if(!MS.length)MS=[l0];
+      const rows=MS.map(l=>{const v=l===l0?null:kitVar(k,l);return{l,c:kitCalc(v||k),med:v?v.med:(b0?nbr(+b0.larg,2)+' × '+nbr(+b0.comp,2):''),loja:l===l0,x:v?(v.falta||[]).join(', '):''};});
+      const inner=cw-2*P-3,c0=kitCalc(k),d=c0.d,its=c0.L.map(x=>({x,t:(x.q>1?nbr(x.q,0)+'× ':'')+tc(x.nome)+(x.med&&x.med!=='—'?' '+x.med:'')}));
+      const nm=pwrap(k.nome,8.8,1,inner-3*CW-2,2),fx=rows.filter(r=>r.x);
+      const h=P+nm.length*10.5+(d?8:0)+its.length*8.2+5+rows.length*RH+(fx.length?8.5:0)+(k.obs?8.5:0)+P-1;return{k,nm,its,d,c0,rows,fx,h};};
+    for(let i=0;i<K.length;i+=2){const row=K.slice(i,i+2).map(lay),rh=Math.max(...row.map(r=>r.h));need(rh);
+      row.forEach((r,j)=>{const x0=M+j*(cw+g),y0=y,xL=x0+P+3,xR=x0+cw-P,cx=[xR-2*CW,xR-CW,xR];
+        R(x0,y0-rh,cw,rh,7,PC.w,PC.line,0.7);R(x0,y0-rh,3.5,rh,[7,0,0,7],PC.gold2c);
+        let yy=y0-P-7;r.nm.forEach((t,n)=>T(t,xL,yy-n*10.5,8.8,1,PC.ink));
+        PCOL.forEach(([cc,n2],n)=>TR(n2.toUpperCase(),cx[n],yy,5.6,1,KC[cc],0.3));
+        yy-=(r.nm.length-1)*10.5+8.5;if(r.d){T(nbr(r.d*100,1)+'% de desconto já aplicado nos preços',xL,yy,6.2,1,PC.ok);yy-=8;}
+        r.its.forEach((it,n)=>{T(pfit(it.t,6.3,0,cx[0]-CW+6-xL),xL,yy,6.3,0,PC.mu);PCOL.forEach(([cc],m)=>TR(nf0(kitLin(it.x,cc,r.d)),cx[m],yy,6.3,0,PC.mu));yy-=8.2;});yy+=5.2;
+        pg.push({line:1,x:xL,x2:xR,y:r2p(yy),col:PC.line,lw:0.4});
+        r.rows.forEach(w=>{yy-=RH;const lb=(w.l?kmNome(w.l).toUpperCase():'KIT')+(w.x?' *':'');
+          if(w.loja&&r.rows.length>1)R(xL-3,yy-2.7,xR-xL+5,RH-0.6,3,'0.985 0.95 0.86');
+          T(lb,xL,yy,7.3,1,PC.ink);const lw=pw(lb,7.3,1);if(w.med)T(pfit(w.med+(w.loja&&r.rows.length>1?' · loja':''),6.2,0,cx[0]-CW+4-xL-lw-4),xL+lw+4,yy,6.2,0,PC.mu);
+          PCOL.forEach(([cc],m)=>TR(nf0(w.c[cc+'F']),cx[m],yy,cc==='avista'?7.9:7.5,1,KC[cc]));});
+        if(r.fx.length){yy-=8.5;T(pfit('* Sem '+r.fx.map(w=>w.x+' ('+kmNome(w.l)+')').join('; ')+': não existe nessa medida.',5.8,0,xR-xL),xL,yy,5.8,0,PC.mu);}
+        if(r.k.obs){yy-=8.5;T(pfit(r.k.obs,6.2,0,xR-xL),xL,yy,6.2,0,PC.mu);}});
+      y-=rh+6;}};
   const kitsBlock=K=>kitsGrid(K);
   /* quadro de totais */
   const totals=rows=>{const w=250,x=M+TW-w,h=rows.length*21+12;need(h);R(x,y-h,w,h,11,PC.cream,PC.line,0.7);let yy=y-19;
