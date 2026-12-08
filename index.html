@@ -704,7 +704,10 @@ const stripH=x=>String(x==null?'':x).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&'
 const pdfT=x=>stripH(x).replace(/\u2212/g,'-').replace(/\u25B2/g,'+').replace(/\u25BC/g,'-').replace(/\u2022/g,'-').replace(/[\u{1F300}-\u{1FAFF}]/gu,'').trim();
 const wrapTxt=(x,n)=>{const w=String(x).split(/\s+/),o=[];let l='';w.forEach(y=>{if((l+' '+y).trim().length>n){if(l)o.push(l);l=y;}else l=(l+' '+y).trim();});if(l)o.push(l);return o;};
 const loja=()=>Object.assign({nome:'Big Colchões'},byId('cfg','loja')||{});
-const prices=c=>{const m=cfg();return{tabela:c*m.tabela,cartao:c*m.cartao,avista:c*m.avista}};
+// Preço comercial: final 9. Unidade 5 a 9 sobe para o 9 (526→529); 0 a 4 desce para o 9 de antes (521→519).
+const pc9=v=>{v=Number(v)||0;if(v<=0)return 0;const n=Math.round(v);if(n<10)return n;const u=n%10;return u>=5?n-u+9:n-u-1;};
+const prices=c=>{const m=cfg();return{tabela:pc9(c*m.tabela),cartao:pc9(c*m.cartao),avista:pc9(c*m.avista)}};
+String.prototype.lcx=function(){return this.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');};
 const mqName=id=>(byId('maquininhas',id)||{}).nome||id||'—';
 const isSplit=id=>!!(byId('maquininhas',id)||{}).split;
 const m2=n=>n==null||n===''?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -738,6 +741,32 @@ function formDlg(opt){
 function confirmDlg(msg,ok,cls){return new Promise(res=>{openDlg('<h2>Confirmar</h2><p>'+msg+'</p><div class="foot"><button class="btn alt" data-no type="button">Cancelar</button><button class="btn '+(cls||'bad')+'" data-yes type="button">'+(ok||'Excluir')+'</button></div>',d=>{$('[data-no]',d).onclick=()=>{closeDlg();res(false)};$('[data-yes]',d).onclick=()=>{closeDlg();res(true)};});});}
 $('#ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')closeDlg();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg();});
+/* Busca de produtos sem depender de acento/ç: troca a lista nativa (datalist) por uma lista própria. "camurca" acha "CAMURÇA", "bau" acha "BAÚ". */
+(function(){
+  let box=null,inp=null,items=[],hi=-1;
+  const css=document.createElement('style');css.textContent='#acx{position:fixed;z-index:9999;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.16);max-height:300px;overflow:auto;font-size:14px}#acx div{padding:8px 12px;cursor:pointer;border-bottom:1px solid #f3ecd9;line-height:1.25}#acx div:last-child{border-bottom:0}#acx div.on,#acx div:hover{background:var(--panel2)}#acx small{color:var(--mu);margin-left:6px}';document.head.appendChild(css);
+  const hide=()=>{if(box){box.remove();box=null;}items=[];hi=-1;};
+  const opts=el=>{const dl=document.getElementById(el.dataset.dlx);return dl?[...dl.options].map(o=>({v:o.value,l:o.label&&o.label!==o.value?o.label:''})):[];};
+  const show=el=>{const q=String(el.value||'').lcx().trim();const ws=q.split(/\s+/).filter(Boolean);
+    items=opts(el).filter(o=>{const h=(o.v+' '+o.l).lcx();return ws.every(w=>h.includes(w));}).slice(0,40);
+    if(!items.length||(items.length===1&&items[0].v===el.value)||document.activeElement!==el){hide();return;}
+    if(!box){box=document.createElement('div');box.id='acx';document.body.appendChild(box);
+      box.addEventListener('pointerdown',e=>{const d=e.target.closest('[data-i]');if(!d)return;e.preventDefault();pick(+d.dataset.i);});}
+    hi=-1;box.innerHTML=items.map((o,i)=>'<div data-i="'+i+'">'+esc(o.v)+(o.l?'<small>'+esc(o.l)+'</small>':'')+'</div>').join('');
+    const r=el.getBoundingClientRect(),below=innerHeight-r.bottom;box.style.left=r.left+'px';box.style.width=Math.max(r.width,260)+'px';
+    if(below<220&&r.top>below){box.style.top='';box.style.bottom=(innerHeight-r.top+4)+'px';}else{box.style.bottom='';box.style.top=(r.bottom+4)+'px';}};
+  const pick=i=>{const o=items[i],el=inp;if(!o||!el)return;el.value=o.v;hide();el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
+  document.addEventListener('focusin',e=>{const el=e.target;if(!(el instanceof HTMLInputElement))return;
+    if(el.getAttribute('list')){el.dataset.dlx=el.getAttribute('list');el.removeAttribute('list');el.setAttribute('autocomplete','off');}
+    if(el.dataset.dlx){inp=el;if(el.value)show(el);}},true);
+  document.addEventListener('input',e=>{const el=e.target;if(el&&el.dataset&&el.dataset.dlx&&e.isTrusted){inp=el;show(el);}},true);
+  document.addEventListener('focusout',e=>{if(e.target===inp)setTimeout(()=>{if(document.activeElement!==inp)hide();},120);},true);
+  document.addEventListener('keydown',e=>{if(!box||e.target!==inp)return;const n=items.length;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hi=(hi+(e.key==='ArrowDown'?1:-1)+n)%n;[...box.children].forEach((d,i)=>d.classList.toggle('on',i===hi));const c=box.children[hi];if(c)c.scrollIntoView({block:'nearest'});}
+    else if(e.key==='Enter'&&hi>=0){e.preventDefault();e.stopPropagation();pick(hi);}
+    else if(e.key==='Escape'){e.stopPropagation();hide();}},true);
+  addEventListener('scroll',e=>{if(box&&inp&&!(box.contains(e.target)))show(inp);},true);addEventListener('resize',hide);
+})();
 
 function tbl(cols,rows,opt){
   opt=opt||{};
@@ -806,8 +835,8 @@ function rankHtml(L,RK){
   return h;
 }
 function resFiltro(ano,mes){
-  const R=F.res,t=R.prod.toLowerCase();
-  return S.vendas.filter(v=>{const d=String(v.data);return (ano==='todos'||d.slice(0,4)===ano)&&(mes==='todos'||d.slice(5,7)===mes)&&(!R.maq||pagsDe(v).some(p=>p.maqId===R.maq))&&(!t||(String(v.produto)+' '+medV(v)).toLowerCase().includes(t));});
+  const R=F.res,t=R.prod.lcx();
+  return S.vendas.filter(v=>{const d=String(v.data);return (ano==='todos'||d.slice(0,4)===ano)&&(mes==='todos'||d.slice(5,7)===mes)&&(!R.maq||pagsDe(v).some(p=>p.maqId===R.maq))&&(!t||(String(v.produto)+' '+medV(v)).lcx().includes(t));});
 }
 function resumoFiltro(){
   if(!F.res.ano){const a=anos();const y=String(new Date().getFullYear());F.res.ano=a.includes(y)?y:a[a.length-1];}
@@ -1202,8 +1231,8 @@ const sitNome=v=>(SIT.find(x=>x[0]===(v||''))||SIT[0])[1];
 async function restauraBaixa(v){if(v&&Number(v.baixaQtd)>0&&v.baixaProd)await estMov(v.baixaProd,Number(v.baixaQtd),'Venda excluída/alterada: '+tc(v.cliente)+' ('+dte(v.data)+')');}
 
 function vendasFiltro(){
-  const f=F.ven,p=f.prod.toLowerCase(),c=f.cli.toLowerCase();
-  return S.vendas.filter(v=>(!f.de||v.data>=f.de)&&(!f.ate||v.data<=f.ate)&&(!p||String(v.produto).toLowerCase().includes(p))&&(!c||String(v.cliente).toLowerCase().includes(c))&&(!f.sit||v.sit===f.sit)&&(!f.maq||pagsDe(v).some(p=>p.maqId===f.maq))).sort((a,b)=>a.data<b.data?1:a.data>b.data?-1:0);
+  const f=F.ven,p=f.prod.lcx(),c=f.cli.lcx();
+  return S.vendas.filter(v=>(!f.de||v.data>=f.de)&&(!f.ate||v.data<=f.ate)&&(!p||String(v.produto).lcx().includes(p))&&(!c||String(v.cliente).lcx().includes(c))&&(!f.sit||v.sit===f.sit)&&(!f.maq||pagsDe(v).some(p=>p.maqId===f.maq))).sort((a,b)=>a.data<b.data?1:a.data>b.data?-1:0);
 }
 function vendasGrupos(V){
   const m=new Map();
@@ -1215,7 +1244,7 @@ function vendasGrupos(V){
 const SITB={estoque:['est','Do estoque'],fornecedor:['for','Aguardando fornecedor'],posterior:['pos','Entrega posterior']};
 const sitBadge=v=>{const b=SITB[v];return b?'<span class="bd '+b[0]+'">'+b[1]+'</span>':'';};
 const medV=v=>{if(v.larg!=null&&v.larg!=='')return medida(v);const p=prodOf(v);return p?medida(p):'';};
-const prodOf=v=>byId('produtos',v.produtoId)||S.produtos.find(x=>x.nome.toLowerCase()===String(v.produto).toLowerCase());
+const prodOf=v=>byId('produtos',v.produtoId)||S.produtos.find(x=>x.nome.lcx()===String(v.produto).lcx());
 const diaLabel=d=>{const t=new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return t.charAt(0).toUpperCase()+t.slice(1);};
 function vPlanilha(){
   const V=vendasFiltro(),G=vendasGrupos(V),fat=sum(V,v=>v.total),custo=sum(V,v=>calc(v).custoT),marg=sum(V,v=>calc(v).margem),f=F.ven;
@@ -1269,7 +1298,7 @@ function taxasDlg(id){
 /* ===== VENDA: detalhe, editor, lançamento ===== */
 const prodLabel=p=>p.nome+' — '+medida(p);
 const prodSort=(a,b)=>a.nome<b.nome?-1:a.nome>b.nome?1:((Number(a.larg)||0)-(Number(b.larg)||0))||((Number(a.comp)||0)-(Number(b.comp)||0))||((Number(a.alt)||0)-(Number(b.alt)||0));
-const findProd=t=>{t=String(t||'').trim().toLowerCase();if(!t)return null;return S.produtos.find(p=>prodLabel(p).toLowerCase()===t)||S.produtos.find(p=>p.nome.toLowerCase()===t)||null;};
+const findProd=t=>{t=String(t||'').trim().lcx();if(!t)return null;return S.produtos.find(p=>prodLabel(p).lcx()===t)||S.produtos.find(p=>p.nome.lcx()===t)||null;};
 function novaVenda(){return{vid:'',data:today(),cliente:'',sit:'estoque',obs:'',frete:0,outros:0,items:[{_id:null,produtoId:'',nome:'',qtd:1,custo:0,preco:0,tp:'cartao',sit:'estoque'}],pags:[{forma:'credito',maqId:(S.maquininhas.find(m=>m.id==='ton')||S.maquininhas[0]||{}).id||'',parc:1,valor:0}],orig:[]};}
 function vendaDe(it){
   let pags=(it[0].pags&&it[0].pags.length)?it[0].pags.map(p=>Object.assign({},p)):pagsLegacy(it);
@@ -1278,7 +1307,7 @@ function vendaDe(it){
     if(tw&&ps.length===1&&sv>0&&tot>sv+0.01){const t=String(it[0].pgto||'').toUpperCase(),f=t.includes('PIX')?'pix':t.includes('DINHEIRO')?'dinheiro':'';
       ps[0].valor=sv;ps[0].forma="credito";pags.push(f?{forma:f,maqId:'dinheiro',parc:1,valor:r2(tot-sv)}:{forma:'credito',maqId:'',parc:1,valor:r2(tot-sv)});}}
   return{vid:it[0].vid||it[0].id,legacy:!it[0].vid&&!byId('split','sv_'+it[0].id),data:it[0].data,cliente:it[0].cliente,sit:it[0].sit||'',obs:it.map(v=>v.obs).filter(Boolean)[0]||'',frete:sum(it,v=>v.frete),outros:sum(it,v=>v.outros),
-   items:it.map(v=>{const p=byId('produtos',v.baixaProd)||byId('produtos',v.produtoId)||S.produtos.find(x=>x.nome.toLowerCase()===String(v.produto).toLowerCase());return{_id:v.id,produtoId:p?p.id:'',nome:v.produto,qtd:Number(v.qtd)||1,custo:Number(v.custo)||0,preco:(Number(v.total)||0)/(Number(v.qtd)||1),tp:'',sit:v.sit||'',brinde:!!v.brinde};}),
+   items:it.map(v=>{const p=byId('produtos',v.baixaProd)||byId('produtos',v.produtoId)||S.produtos.find(x=>x.nome.lcx()===String(v.produto).lcx());return{_id:v.id,produtoId:p?p.id:'',nome:v.produto,qtd:Number(v.qtd)||1,custo:Number(v.custo)||0,preco:(Number(v.total)||0)/(Number(v.qtd)||1),tp:'',sit:v.sit||'',brinde:!!v.brinde};}),
    pags:pags.length?pags:[{forma:'credito',maqId:'',parc:1,valor:0}],orig:it};
 }
 function saleHtml(E){
@@ -1432,13 +1461,13 @@ function vCadastro(sub){
   if(sub==='medidas')return head+add('Nova medida','medidas')+tbl([{h:'Nome',k:'nome'},{h:'Largura (m)',r:1,f:r=>m2(r.larg)},{h:'Comprimento (m)',r:1,f:r=>m2(r.comp)},actCol('medidas')],S.medidas.slice().sort((a,b)=>a.larg-b.larg));
   if(sub==='maquininhas')return head+add('Nova maquininha','maquininhas')+tbl([{h:'Nome',k:'nome'},{h:'Taxas',f:r=>{const t=taxasDe(r.id);return t?'Pix '+nbr(t.pix)+'% · Déb. '+nbr(t.debito)+'% · Créd. '+nbr((t.cred||[])[0])+'% a '+nbr((t.cred||[])[(t.cred||[]).length-1])+'%':'Sem taxas';}},{h:'Split Ortobom',f:r=>r.split?dot('Sim','gold'):'Não'},{h:'',cls:'act w',f:r=>'<button class="btn alt sm" type="button" data-act="taxas" data-id="'+esc(r.id)+'">Taxas</button> <button class="btn alt sm" type="button" data-act="edit" data-col="maquininhas" data-id="'+esc(r.id)+'">Editar</button> <button class="btn bad sm" type="button" data-act="del" data-col="maquininhas" data-id="'+esc(r.id)+'">Excluir</button>'}],S.maquininhas.slice().sort((a,b)=>a.nome<b.nome?-1:1))+'<p class="note" style="margin-top:10px">As taxas por forma de pagamento e parcela são usadas para calcular automaticamente o custo da maquininha ao lançar uma venda (botão Taxas edita). Marque “Split Ortobom” na maquininha cujas vendas geram crédito para a fábrica.</p>';
   if(sub==='produtos'){
-    const q=(F.prodQ||'').toLowerCase();
-    const rows=S.produtos.filter(p=>!q||prodLabel(p).toLowerCase().includes(q)).sort(prodSort);
+    const q=(F.prodQ||'').lcx();
+    const rows=S.produtos.filter(p=>!q||prodLabel(p).lcx().includes(q)).sort(prodSort);
     return head+'<div class="bar">'+inp('p-q',F.prodQ,'Buscar produto','search','Nome ou medida (ex.: 1,38)')+'<div class="grow"></div><button class="btn w" type="button" data-act="new" data-col="produtos">Novo produto</button></div>'+tbl([{h:'Produto',k:'nome'},{h:'Largura (m)',r:1,f:r=>m2(r.larg)},{h:'Comprimento (m)',r:1,f:r=>m2(r.comp)},{h:'Altura (cm)',r:1,f:r=>nbr(r.alt,0)},{h:'Tipo (SimBahia)',f:r=>'<small>'+esc(sbNome(prodCat(r)))+(r.cat?'':' <span style="color:var(--mu)">(auto)</span>')+'</small>'},{h:'Fornecedor',f:r=>esc((byId('fornecedores',r.fornecedorId)||{}).nome||'—')},{h:'Custo',r:1,f:r=>brl(r.custo)},actCol('produtos')],rows);
   }
   if(sub==='custos'){
-    const c=cfg(),q=(F.prodQ||'').toLowerCase();
-    const rows=S.produtos.filter(p=>!q||prodLabel(p).toLowerCase().includes(q)).sort((a,b)=>a.nome<b.nome?-1:a.nome>b.nome?1:((Number(a.larg)||0)-(Number(b.larg)||0))||((Number(a.comp)||0)-(Number(b.comp)||0))||((Number(a.alt)||0)-(Number(b.alt)||0)));
+    const c=cfg(),q=(F.prodQ||'').lcx();
+    const rows=S.produtos.filter(p=>!q||prodLabel(p).lcx().includes(q)).sort((a,b)=>a.nome<b.nome?-1:a.nome>b.nome?1:((Number(a.larg)||0)-(Number(b.larg)||0))||((Number(a.comp)||0)-(Number(b.comp)||0))||((Number(a.alt)||0)-(Number(b.alt)||0)));
     return head+'<div class="box" style="margin-bottom:12px"><h3>Multiplicadores sobre o custo</h3><p class="note">Os preços de venda são calculados automaticamente: custo × multiplicador. Alterar aqui atualiza todos os produtos.</p><form id="mult" class="formgrid" style="align-items:end"><label class="f">Tabela<input name="tabela" type="number" step="0.01" min="0" value="'+c.tabela+'"></label><label class="f">Cartão<input name="cartao" type="number" step="0.01" min="0" value="'+c.cartao+'"></label><label class="f">À vista<input name="avista" type="number" step="0.01" min="0" value="'+c.avista+'"></label><div class="w"><button class="btn" type="submit">Salvar multiplicadores</button></div></form></div>'
      +'<div class="bar">'+inp('p-q',F.prodQ,'Buscar produto','search','Nome ou medida (ex.: 1,38)')+'</div>'
      +tbl([{h:'Produto',k:'nome'},{h:'Medida (L x C x A)',f:r=>'<span style="white-space:nowrap">'+esc(medida(r))+'</span>'},{h:'Custo',r:1,f:r=>brl(r.custo)},{h:'Tabela ×'+c.tabela,r:1,f:r=>brl(prices(r.custo).tabela)},{h:'Cartão ×'+c.cartao,r:1,f:r=>brl(prices(r.custo).cartao)},{h:'À vista ×'+c.avista,r:1,f:r=>brl(prices(r.custo).avista)},{h:'',cls:'act w',f:r=>'<button class="btn alt sm" type="button" data-act="edit" data-col="produtos" data-id="'+esc(r.id)+'">Editar custo</button>'}],rows);
@@ -1462,7 +1491,7 @@ function vAvulsos(){
 }
 const avHist=r=>{const h=Array.isArray(r.hist)?r.hist:[];const l=h[h.length-1];return l?{l,p:l.de?(l.para-l.de)/l.de:null,n:h.length,pt:h[0].de?((Number(r.custo)||0)-h[0].de)/h[0].de:null}:null;};
 const avVelho=r=>!!r.data&&r.data<addD(today(),-90);
-function avFiltro(){const q=(F.avQ||'').toLowerCase(),f=F.avF||'todos';return S.avulsos.filter(p=>(!q||(p.nome+' '+medida(p)+' '+(p.codigo||'')).toLowerCase().includes(q))&&(f!=='aum'||((avHist(p)||{}).p>0))&&(f!=='velho'||avVelho(p))).sort((a,b)=>a.nome<b.nome?-1:a.nome>b.nome?1:(Number(a.larg)||0)-(Number(b.larg)||0));}
+function avFiltro(){const q=(F.avQ||'').lcx(),f=F.avF||'todos';return S.avulsos.filter(p=>(!q||(p.nome+' '+medida(p)+' '+(p.codigo||'')).lcx().includes(q))&&(f!=='aum'||((avHist(p)||{}).p>0))&&(f!=='velho'||avVelho(p))).sort((a,b)=>a.nome<b.nome?-1:a.nome>b.nome?1:(Number(a.larg)||0)-(Number(b.larg)||0));}
 async function avulsosPdf(){
   try{const R=avFiltro(),noW=!!F.avNoW;if(!R.length){toast('Nenhum item para o PDF.',true);return;}const lg=await logoJpeg();
   const cols=(noW?[{h:'Código',w:80},{h:'Produto',w:166},{h:'Medida (L x C x A)',w:97}]:[{h:'Código',w:78},{h:'Produto',w:120},{h:'Medida (L x C x A)',w:85},{h:'Wagner (R$)',w:58,a:'r'}]).concat(noW?[{h:'Tabela (R$)',w:60,a:'r'},{h:'Cartão (R$)',w:60,a:'r'},{h:'À vista (R$)',w:60,a:'r',hl:1}]:[{h:'Tabela (R$)',w:60,a:'r'},{h:'Cartão (R$)',w:60,a:'r'},{h:'À vista (R$)',w:62,a:'r',hl:1}]);
@@ -1709,7 +1738,7 @@ function tablePdf(o){return docPdf(Object.assign({},o,{blocks:(o.sections||[]).m
 const nf2=v=>Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 async function baixarPdf(bytes,nome){const b=new Blob([bytes],{type:'application/pdf'});try{const dl=window.claude&&claude.use?await claude.use('downloads'):null;if(dl){const r=await dl.save({filename:nome,data:b});if(r&&r.ok===false)toast('Download cancelado.',true);return;}}catch(e){}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}
 async function pedidosListaPdf(){
-  try{const f=F.ped,q=f.q.toLowerCase();
+  try{const f=F.ped,q=f.q.lcx();
   const L=pedFiltra(f);
   const LV=L.filter(p=>!stCancel(p.status)),tot=sum(LV,pedTot),totB=sum(LV,pedTotB),cred=sum(LV,p=>Math.min(sum(pedBaixas(p),b=>Number(b.valor)||0),pedTot(p))),falta=sum(LV,p=>pedPag(p).falta||0);
   const rows=L.map(p=>{const o=pedPag(p);return [{t:p.numero,b:1},dte(p.data),stNome(p)+(p.carga?' · carga '+p.carga:''),fpCurto((p.pg||{}).forma)+((p.pg||{}).parc>1&&['duplicata','cartao'].includes(p.pg.forma)?' '+p.pg.parc+'x':''),o.st,nf2(pedTotB(p)),{t:nf2(pedTot(p)),b:1}];});
@@ -1847,7 +1876,7 @@ function vCustos(sub){
   const head='<div class="rs-hd"><div><h1>Aumento de custo</h1><p class="lead" style="margin:0">Acompanhe os aumentos da Ortobom e atualize os preços de venda.</p></div></div><div class="sub"><a data-go="custos" class="'+(sub==='aumentos'?'on':'')+'">Aumentos</a><a data-go="custos-bruto" class="'+(sub==='bruto'?'on':'')+'">Bruto e líquido</a></div>';
   const k=cfg(),M=[['Tabela',k.tabela||2.5],['Cartão',k.cartao||2.15],['À vista',k.avista||1.9]];
   if(sub==='bruto'){
-    const q=F.bl.q.toLowerCase(),P=S.produtos.filter(p=>!q||(prodLabel(p)+' '+(p.codigo||'')).toLowerCase().includes(q)).sort(prodSort),sb=sbCfg(),B=F.bl,fat=sbFator(B.tipo);
+    const q=F.bl.q.lcx(),P=S.produtos.filter(p=>!q||(prodLabel(p)+' '+(p.codigo||'')).lcx().includes(q)).sort(prodSort),sb=sbCfg(),B=F.bl,fat=sbFator(B.tipo);
     const calc='<div class="sec" style="margin-bottom:14px">'+wHd('Calculadora bruto ⇄ líquido','Escolha o tipo de produto e digite um dos valores: o outro aparece na hora.')
       +'<div class="formgrid"><label class="f">Tipo de produto<select id="bl-tipo">'+SB_CAT.map(x=>'<option value="'+x[0]+'"'+(x[0]===B.tipo?' selected':'')+'>'+esc(x[1])+' · '+(sb[x[0]].d?'−'+nbr(sb[x[0]].d,4)+'%':'sem SimBahia')+'</option>').join('')+'</select></label>'
       +'<label class="f">Valor bruto (R$)<input id="bl-b" type="number" step="0.01" min="0" placeholder="Ex.: 830,00" value="'+esc(B.b)+'"></label><label class="f">Valor líquido (R$)<input id="bl-l" type="number" step="0.01" min="0" placeholder="Ex.: 709,57" value="'+esc(B.l)+'"></label></div>'
@@ -1856,8 +1885,8 @@ function vCustos(sub){
       +tbl([{h:'Código',f:r=>esc(r.codigo||'—')},{h:'Produto',f:r=>'<b>'+esc(r.nome)+'</b><br><span class="mdt">'+esc(medida(r))+'</span>'},{h:'Tipo',f:r=>'<small>'+esc(sbNome(prodCat(r)))+'</small>'},{h:'SimBahia',r:1,f:r=>{const x=sb[prodCat(r)];return x.d?'−'+nbr(x.d,4)+'%':'<small style="color:var(--mu)">sem</small>';}},{h:'Custo bruto',r:1,f:r=>'<small style="color:var(--mu)">'+brl((Number(r.custo)||0)/(sbFator(prodCat(r))||1))+'</small>'},{h:'Custo líquido',r:1,f:r=>'<b>'+brl(r.custo)+'</b>'},{h:'Preço tabela',r:1,f:r=>brl((Number(r.custo)||0)*M[0][1])}],P,{empty:'Nenhum produto.'});
   }
   const rows=S.produtos.map(p=>{const h=custoHist(p.id),last0=h[h.length-1],estOk=p.custoEst&&(!last0||last0.data<=(p.custoEst.ult||'')),last=estOk?null:last0,first=h[0],cad=Number(p.custo)||0;return{id:p.id,p,h,last,first,cad,novo:last?last.liq:null,dif:last?last.liq-cad:0,pct:last&&cad?(last.liq-cad)/cad:null,pctIni:last&&first&&first.liq?(last.liq-first.liq)/first.liq:null};});
-  const q=F.cus.q.toLowerCase();
-  const R=rows.filter(r=>(!q||(prodLabel(r.p)+' '+(r.p.codigo||'')).toLowerCase().includes(q))&&(F.cus.f==='todos'||(F.cus.f==='hist'?r.h.length:(r.last&&Math.abs(r.dif)>TOLC)))).sort((a,b)=>(b.pct||0)-(a.pct||0)||prodSort(a.p,b.p));
+  const q=F.cus.q.lcx();
+  const R=rows.filter(r=>(!q||(prodLabel(r.p)+' '+(r.p.codigo||'')).lcx().includes(q))&&(F.cus.f==='todos'||(F.cus.f==='hist'?r.h.length:(r.last&&Math.abs(r.dif)>TOLC)))).sort((a,b)=>(b.pct||0)-(a.pct||0)||prodSort(a.p,b.p));
   const dif=rows.filter(r=>r.last&&Math.abs(r.dif)>TOLC),up2=dif.filter(r=>r.dif>0),mx=up2.slice().sort((a,b)=>b.pct-a.pct)[0];
   const imp=sum(dif,r=>r.dif*estQtd(r.p));
   const arrow=v=>v==null?'—':'<span class="bd '+(v>0.0005?'neg':v<-0.0005?'est':'non')+'">'+(v>0.0005?'▲ ':v<-0.0005?'▼ ':'')+pct(Math.abs(v))+'</span>';
@@ -1919,8 +1948,8 @@ const PED_ORD=[['rec','Mais recentes primeiro'],['ant','Mais antigos primeiro'],
 const PED_GRP=[['','Não agrupar'],['carga','Por carga'],['st','Por status'],['forma','Por forma de pagamento'],['mes','Por mês do pedido']];
 const MESN=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 function pedFiltra(f){
-  const q=(f.q||'').toLowerCase().trim(),SL=stLista();
-  const L=S.pedidos.filter(p=>(!f.ano||String(p.data).slice(0,4)===f.ano)&&(!f.forma||((p.pg||{}).forma||'')===(f.forma==='-'?'':f.forma))&&(!f.st||(f.st==='_aberto'?!stEntregue(p.status)&&!stCancel(p.status):stNome(p).split(' · ')[0]===f.st))&&(!q||[p.numero,p.carga?'carga '+p.carga:'',p.obs,stNome(p),fpCurto((p.pg||{}).forma),...(p.itens||[]).map(i=>i.nome+' '+(i.codigo||''))].join(' ').toLowerCase().includes(q)));
+  const q=(f.q||'').lcx().trim(),SL=stLista();
+  const L=S.pedidos.filter(p=>(!f.ano||String(p.data).slice(0,4)===f.ano)&&(!f.forma||((p.pg||{}).forma||'')===(f.forma==='-'?'':f.forma))&&(!f.st||(f.st==='_aberto'?!stEntregue(p.status)&&!stCancel(p.status):stNome(p).split(' · ')[0]===f.st))&&(!q||[p.numero,p.carga?'carga '+p.carga:'',p.obs,stNome(p),fpCurto((p.pg||{}).forma),...(p.itens||[]).map(i=>i.nome+' '+(i.codigo||''))].join(' ').lcx().includes(q)));
   const nc=(a,b)=>String(a||'').localeCompare(String(b||''),'pt-BR',{numeric:true,sensitivity:'base'});
   const vaz=(a,b,cmp)=>{const ea=!a,eb=!b;if(ea&&eb)return 0;if(ea)return 1;if(eb)return -1;return cmp(a,b);};
   const dt=(a,b)=>a.data<b.data?1:a.data>b.data?-1:nc(b.numero,a.numero);
@@ -1944,7 +1973,7 @@ function pedGrupos(L,g){
   return G;
 }
 function vPedidosOrto(){
-  const f=F.ped,q=f.q.toLowerCase(),anosP=[...new Set(S.pedidos.map(p=>String(p.data).slice(0,4)).concat([String(new Date().getFullYear())]))].sort();
+  const f=F.ped,q=f.q.lcx(),anosP=[...new Set(S.pedidos.map(p=>String(p.data).slice(0,4)).concat([String(new Date().getFullYear())]))].sort();
   const all=S.pedidos.filter(p=>!stCancel(p.status));
   const L=pedFiltra(f);
   const LV=L.filter(p=>!stCancel(p.status)),PG=LV.map(p=>({p,o:pedPag(p)}));
@@ -2027,7 +2056,7 @@ function pedidoEditor(id){
     const gen=async val=>{keep();if(!P.itens.length&&!(Number(P.total)>0)){toast('Adicione itens (ou o valor total) para gerar o PDF.',true);return;}try{const lg=await logoJpeg();const dl=await claude.use('downloads');if(!dl){toast('Download indisponível neste navegador.',true);return;}const r=await dl.save({filename:'pedido-'+(String(P.numero||'sem-numero').replace(/[^\w-]+/g,'-'))+(val?'':'-sem-valores')+'.pdf',data:new Blob([pedidoPdf(Object.assign({},P,{__logo:lg}),val)],{type:'application/pdf'})});if(r&&r.status==='saved')toast('PDF salvo.');}catch(x){if(!x||x.code!=='cancelled')toast('Não foi possível gerar o PDF.',true);}};
     $('#pe-pdf1',d).onclick=()=>gen(true);$('#pe-pdf0',d).onclick=()=>gen(false);
     $$('[data-pefalt]',d).forEach(b=>b.onclick=()=>{const pr=byId('produtos',b.dataset.pefalt);if(!pr)return;const r=estAnalise({exPed:P.id}).rows.find(x=>x.p.id===pr.id),q=r?r.faltando:1;$('#pe-busca',d).value=pr.nome+' ('+medida(pr)+')';$('#pe-add',d).click();const it=P.itens.slice().reverse().find(i=>i.produtoId===pr.id);if(it&&q>1&&Number(it.qtd)<q){it.qtd=q;draw(d);}});
-    $('#pe-add',d).onclick=()=>{keep();const v=$('#pe-busca',d).value.trim().toLowerCase();if(!v)return;const p=S.produtos.find(p=>(p.nome+' ('+medida(p)+')').toLowerCase()===v)||S.produtos.find(p=>String(p.codigo||'')===v)||S.produtos.find(p=>p.nome.toLowerCase()===v)||S.produtos.filter(p=>p.nome.toLowerCase().includes(v))[0];if(!p){toast('Produto não encontrado no cadastro.',true);return;}const ex=P.itens.find(i=>i.produtoId===p.id);if(ex)ex.qtd++;else{const cat=prodCat(p),liq=Number(p.custo)||0;P.itens.push({produtoId:p.id,codigo:p.codigo||'',nome:p.nome,larg:p.larg,comp:p.comp,alt:p.alt,cat,qtd:1,bruto:r2(liq/(sbFator(cat)||1)),preco:liq});}draw(d);};
+    $('#pe-add',d).onclick=()=>{keep();const v=$('#pe-busca',d).value.trim().lcx();if(!v)return;const p=S.produtos.find(p=>(p.nome+' ('+medida(p)+')').lcx()===v)||S.produtos.find(p=>String(p.codigo||'')===v)||S.produtos.find(p=>p.nome.lcx()===v)||S.produtos.filter(p=>p.nome.lcx().includes(v))[0];if(!p){toast('Produto não encontrado no cadastro.',true);return;}const ex=P.itens.find(i=>i.produtoId===p.id);if(ex)ex.qtd++;else{const cat=prodCat(p),liq=Number(p.custo)||0;P.itens.push({produtoId:p.id,codigo:p.codigo||'',nome:p.nome,larg:p.larg,comp:p.comp,alt:p.alt,cat,qtd:1,bruto:r2(liq/(sbFator(cat)||1)),preco:liq});}draw(d);};
     $$('[data-q]',d).forEach(e=>e.oninput=()=>{const n=+e.dataset.q;P.itens[n].qtd=Number(e.value)||0;$('#sub'+n,d).textContent=brl(P.itens[n].qtd*P.itens[n].preco);upT();});
     const upT=()=>{const t=sum(P.itens,i=>i.qtd*i.preco),tb=sum(P.itens,i=>i.qtd*itBruto(i));$('#pe-tot',d).textContent=brl(t);const b=$('#pe-totb',d);if(b)b.textContent=brl(tb);const dd=$('#pe-desc',d);if(dd)dd.textContent=brl(tb-t);};
     $$('[data-p]',d).forEach(e=>e.oninput=()=>{const n=+e.dataset.p,it=P.itens[n];it.bruto=Number(e.value)||0;it.cat=itCat(it);it.preco=r2(it.bruto*sbFator(it.cat));$('#liq'+n,d).textContent=brl(it.preco);$('#sub'+n,d).textContent=brl(it.qtd*it.preco);upT();});
@@ -2091,7 +2120,7 @@ function splitPedForm(id){
 /* ===== ESTOQUE ===== */
 let ESTLOCK=true,lockT=null;
 function relock(){ESTLOCK=true;clearTimeout(lockT);}
-function estFiltro(){const q=(F.estQ||'').toLowerCase();return S.produtos.filter(p=>(!q||(prodLabel(p)+' '+(p.codigo||'')).toLowerCase().includes(q))&&(!F.estMed||Math.abs((Number(p.larg)||0)-Number(F.estMed))<0.005)&&(!F.estCat||prodCat(p)===F.estCat)&&(!F.estSaldo||estQtd(p)>0||defeitoQtd(p.id)>0)).sort(prodSort);}
+function estFiltro(){const q=(F.estQ||'').lcx();return S.produtos.filter(p=>(!q||(prodLabel(p)+' '+(p.codigo||'')).lcx().includes(q))&&(!F.estMed||Math.abs((Number(p.larg)||0)-Number(F.estMed))<0.005)&&(!F.estCat||prodCat(p)===F.estCat)&&(!F.estSaldo||estQtd(p)>0||defeitoQtd(p.id)>0)).sort(prodSort);}
 function estQtd(p){const e=byId('estoque',p.id);return e?Number(e.qtd)||0:0;}
 /* ===== Análise: o que está para chegar × o que já foi vendido ===== */
 const anNorm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
@@ -2669,7 +2698,7 @@ const catOpts=()=>[{v:'',l:'Todos os tipos'}].concat(SB_CAT.filter(c=>S.produtos
 /* ===== TABELA DE PREÇOS ===== */
 F.tab={q:'',cat:'',med:'',est:false,cols:['tabela','cartao','avista']};
 const PCOL=[['tabela','Tabela'],['cartao','Cartão'],['avista','À vista']];
-function tabFiltro(f){const q=(f.q||'').toLowerCase();return S.produtos.filter(p=>(!q||(prodLabel(p)+' '+(p.codigo||'')).toLowerCase().includes(q))&&(!f.cat||prodCat(p)===f.cat)&&(!f.med||Math.abs((Number(p.larg)||0)-Number(f.med))<0.005)&&(!f.est||estQtd(p)>0)).sort(prodSort);}
+function tabFiltro(f){const q=(f.q||'').lcx();return S.produtos.filter(p=>(!q||(prodLabel(p)+' '+(p.codigo||'')).lcx().includes(q))&&(!f.cat||prodCat(p)===f.cat)&&(!f.med||Math.abs((Number(p.larg)||0)-Number(f.med))<0.005)&&(!f.est||estQtd(p)>0)).sort(prodSort);}
 function tabGrupos(P){const gs=[];P.forEach(p=>{const k=prodCat(p);let g=gs.find(x=>x.k===k);if(!g){g={k,L:[]};gs.push(g);}g.L.push(p);});return gs.sort((a,b)=>SB_CAT.findIndex(x=>x[0]===a.k)-SB_CAT.findIndex(x=>x[0]===b.k));}
 function vTabela(sub){
   sub=sub==='kits'?'kits':'precos';
@@ -2695,8 +2724,8 @@ async function tabelaPdf(){
 
 /* ===== KITS ===== */
 function kitItem(it){const a=it.t==='a'?byId('avulsos',it.id):byId('produtos',it.id);return a?{nome:a.nome,med:medida(a),custo:Number(a.custo)||0,ok:1,av:it.t==='a'}:{nome:it.nome||'(item removido)',med:it.med||'—',custo:Number(it.custo)||0,ok:0,av:it.t==='a'};}
-const kitLin=(x,cc,d)=>x.q*x.custo*(cfg()[cc]||0)*(1-(d||0));
-function kitCalc(k){const L=(k.itens||[]).map(it=>Object.assign({q:Number(it.qtd)||1},kitItem(it))),custo=sum(L,x=>x.q*x.custo),d=Math.min(Math.max((Number(k.desc)||0)/100,0),1),m=cfg(),o={L,custo,d};PCOL.forEach(([c])=>{o[c]=custo*m[c];o[c+'F']=o[c]*(1-d);});return o;}
+const kitLin=(x,cc,d)=>{const u=pc9(x.custo*(cfg()[cc]||0));return d?pc9(x.q*u*(1-d)):x.q*u;};
+function kitCalc(k){const L=(k.itens||[]).map(it=>Object.assign({q:Number(it.qtd)||1},kitItem(it))),custo=sum(L,x=>x.q*x.custo),d=Math.min(Math.max((Number(k.desc)||0)/100,0),1),m=cfg(),o={L,custo,d};PCOL.forEach(([c])=>{o[c]=pc9(custo*m[c]);o[c+'F']=d?pc9(o[c]*(1-d)):o[c];});return o;}
 const kitOrd=()=>S.kits.slice().sort((a,b)=>{const x=a.ordem==null?1e9:Number(a.ordem),y=b.ordem==null?1e9:Number(b.ordem);return x-y||(a.nome<b.nome?-1:a.nome>b.nome?1:0);});
 /* ===== arrastar para mudar a ordem (genérico) =====
    container: [data-dsort="tipo"]; linhas: [data-dk="chave"]; alça: .dh ; ao soltar chama DSORT[tipo](chaves) */
@@ -2742,7 +2771,7 @@ function kitForm(id,dup){
   const k0=id?byId('kits',id):null,k=k0?JSON.parse(JSON.stringify(k0)):{nome:'',itens:[],desc:0,obs:''};if(dup)k.nome=k.nome+' (CÓPIA)';
   let IT=(k.itens||[]).map(x=>Object.assign({},x));
   const opts=S.produtos.slice().sort(prodSort).map(p=>'<option value="'+esc(prodLabel(p))+'"></option>').join('')+S.avulsos.slice().sort((a,b)=>a.nome<b.nome?-1:1).map(a=>'<option value="'+esc('AVULSO · '+prodLabel(a))+'"></option>').join('');
-  const achar=t=>{t=String(t||'').trim();if(/^AVULSO · /i.test(t)){const s=t.replace(/^AVULSO · /i,'').toLowerCase(),a=S.avulsos.find(x=>prodLabel(x).toLowerCase()===s)||S.avulsos.find(x=>x.nome.toLowerCase()===s);return a?{t:'a',id:a.id,nome:a.nome,med:medida(a),custo:Number(a.custo)||0}:null;}const p=findProd(t);return p?{t:'p',id:p.id,nome:p.nome,med:medida(p),custo:Number(p.custo)||0}:null;};
+  const achar=t=>{t=String(t||'').trim();if(/^AVULSO · /i.test(t)){const s=t.replace(/^AVULSO · /i,'').lcx(),a=S.avulsos.find(x=>prodLabel(x).lcx()===s)||S.avulsos.find(x=>x.nome.lcx()===s);return a?{t:'a',id:a.id,nome:a.nome,med:medida(a),custo:Number(a.custo)||0}:null;}const p=findProd(t);return p?{t:'p',id:p.id,nome:p.nome,med:medida(p),custo:Number(p.custo)||0}:null;};
   openDlg('<h2>'+(id&&!dup?'Editar kit':'Montar kit')+'</h2><form id="kf"><div class="formgrid"><label class="f full">Nome do kit<input name="nome" required value="'+esc(k.nome)+'" placeholder="Ex.: Kit casal Fit + base + 2 travesseiros"></label>'
    +'<label class="f full">Adicionar item (digite para buscar)<input id="k-add" list="dl-kit" placeholder="Colchão, base, travesseiro, protetor…" autocomplete="off"></label></div><datalist id="dl-kit">'+opts+'</datalist>'
    +'<div id="k-its" style="margin:12px 0"></div><div class="formgrid"><label class="f">Desconto no kit (%)<input name="desc" type="number" step="0.1" min="0" max="100" value="'+(Number(k.desc)?esc(k.desc):'')+'" placeholder="0"></label><label class="f">Observações<input name="obs" value="'+esc(k.obs||'')+'"></label></div>'
@@ -2782,8 +2811,8 @@ function ctDvRow(ano,mes,g){const dv=divConta(String(ano),mes);if(!dv||dv.grupo!
   return '<tr style="background:'+TCV('soft')+'"><td><b>Custos diversos</b> <span class="bd pos" title="Soma automática da aba Custos diversos">automático</span><br><small style="color:var(--mu)">'+dv.n+(dv.n===1?' gasto lançado':' gastos lançados')+' no mês</small></td><td></td><td class="r"><b>'+brl(dv.v)+'</b></td><td class="r">'+brl(dv.p)+'</td><td>'+(dv.p>=dv.v-0.005?dot('Pago','ok'):dot('Parcial','warn'))+'</td><td><small style="color:var(--mu)">detalhes na aba Custos diversos</small></td><td class="act"><button class="btn alt sm" type="button" data-go="diversos">Ver detalhes</button></td></tr>';}
 function vDiversos(){
   const n=new Date();if(!F.dv.ym)F.dv.ym=n.getFullYear()+'-'+mm2(n.getMonth()+1);
-  const ym=F.dv.ym,ano=ym.slice(0,4),mm=ym.slice(5,7),c=divCfg(),q=(F.dv.q||'').toLowerCase(),nm=MESES[Number(mm)-1];
-  const all=divMes(ano,mm),L=all.filter(x=>(!F.dv.cat||(x.cat||'Sem categoria')===F.dv.cat)&&(!q||[x.desc,x.obs,x.cat,x.forma].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.data<b.data?1:a.data>b.data?-1:0);
+  const ym=F.dv.ym,ano=ym.slice(0,4),mm=ym.slice(5,7),c=divCfg(),q=(F.dv.q||'').lcx(),nm=MESES[Number(mm)-1];
+  const all=divMes(ano,mm),L=all.filter(x=>(!F.dv.cat||(x.cat||'Sem categoria')===F.dv.cat)&&(!q||[x.desc,x.obs,x.cat,x.forma].join(' ').lcx().includes(q))).sort((a,b)=>a.data<b.data?1:a.data>b.data?-1:0);
   const cats=grp(all.map(x=>Object.assign({},x,{cat:x.cat||'Sem categoria'})),'cat',x=>x.valor).sort((a,b)=>b[1]-a[1]);
   const tot=sum(all,x=>x.valor),dv=divConta(ano,mm),gn=(CT_G.find(x=>x[0]===c.grupo)||CT_G[1])[1];
   const usados=[...new Set(S.diversos.map(x=>x.cat).filter(Boolean).concat(DV_CATS))];
