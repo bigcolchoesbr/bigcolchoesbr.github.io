@@ -1694,28 +1694,37 @@ function docPdf(o){
       ch.forEach(l=>{if(l.dot){const B=BADGE[l.dot]||BADGE.mu;R(M+15,yy-0.4,6.5,6.5,3.25,B[0]);}if(l.t)T(l.t,M+15+l.ind,yy,s,l.b,PC.ink);yy-=LHt;});
       y-=h+14;i+=ch.length;ttl=ttl?ttl+' (continuação)':ttl;}};
   /* cartões de kit, iguais aos do sistema */
-  /* Kits no PDF: compacto, 2 colunas. Cada kit = nome + composição + uma linha por medida (total Tabela / Cartão / À vista). */
-  const kitsGrid=K=>{const KC={tabela:'0.145 0.31 0.561',cartao:'0.42 0.239 0.627',avista:'0.118 0.45 0.251'},g=8,cw=(TW-g)/2,P=7,CW=46,RH=10.4,nf0=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:0});
+  /* Kits no PDF: compacto, 2 colunas encaixadas. Cada kit = nome + um bloco igual para cada medida:
+     linha da medida com o TOTAL do kit e, logo abaixo, o preço de cada item (colchão, base…) em letra menor. */
+  const kitsGrid=K=>{const KC={tabela:'0.145 0.31 0.561',cartao:'0.42 0.239 0.627',avista:'0.118 0.45 0.251'},g=8,cw=(TW-g)/2,P=7,CW=44,RH=10.6,IH=7.9,nf0=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:0});
     const lay=k=>{const b0=kitBase(k),l0=b0?r2(+b0.larg):0;let MS=b0?kitMedidas(k):[];if(!MS.length)MS=[l0];
-      const rows=MS.map(l=>{const v=l===l0?null:kitVar(k,l);return{l,c:kitCalc(v||k),med:v?v.med:(b0?nbr(+b0.larg,2)+' × '+nbr(+b0.comp,2):''),loja:l===l0,x:v?(v.falta||[]).join(', '):''};});
-      const inner=cw-2*P-3,c0=kitCalc(k),d=c0.d,its=c0.L.map(x=>({x,t:(x.q>1?nbr(x.q,0)+'× ':'')+tc(x.nome)+(x.med&&x.med!=='—'?' '+x.med:'')}));
-      const nm=pwrap(k.nome,8.8,1,inner-3*CW-2,2),fx=rows.filter(r=>r.x);
-      const h=P+nm.length*10.5+(d?8:0)+its.length*8.2+5+rows.length*RH+(fx.length?8.5:0)+(k.obs?8.5:0)+P-1;return{k,nm,its,d,c0,rows,fx,h};};
-    for(let i=0;i<K.length;i+=2){const row=K.slice(i,i+2).map(lay),rh=Math.max(...row.map(r=>r.h));need(rh);
-      row.forEach((r,j)=>{const x0=M+j*(cw+g),y0=y,xL=x0+P+3,xR=x0+cw-P,cx=[xR-2*CW,xR-CW,xR];
-        R(x0,y0-rh,cw,rh,7,PC.w,PC.line,0.7);R(x0,y0-rh,3.5,rh,[7,0,0,7],PC.gold2c);
-        let yy=y0-P-7;r.nm.forEach((t,n)=>T(t,xL,yy-n*10.5,8.8,1,PC.ink));
-        PCOL.forEach(([cc,n2],n)=>TR(n2.toUpperCase(),cx[n],yy,5.6,1,KC[cc],0.3));
-        yy-=(r.nm.length-1)*10.5+8.5;if(r.d){T(nbr(r.d*100,1)+'% de desconto já aplicado nos preços',xL,yy,6.2,1,PC.ok);yy-=8;}
-        r.its.forEach((it,n)=>{T(pfit(it.t,6.3,0,cx[0]-CW+6-xL),xL,yy,6.3,0,PC.mu);PCOL.forEach(([cc],m)=>TR(nf0(kitLin(it.x,cc,r.d)),cx[m],yy,6.3,0,PC.mu));yy-=8.2;});yy+=5.2;
-        pg.push({line:1,x:xL,x2:xR,y:r2p(yy),col:PC.line,lw:0.4});
-        r.rows.forEach(w=>{yy-=RH;const lb=(w.l?kmNome(w.l).toUpperCase():'KIT')+(w.x?' *':'');
-          if(w.loja&&r.rows.length>1)R(xL-3,yy-2.7,xR-xL+5,RH-0.6,3,'0.985 0.95 0.86');
-          T(lb,xL,yy,7.3,1,PC.ink);const lw=pw(lb,7.3,1);if(w.med)T(pfit(w.med+(w.loja&&r.rows.length>1?' · loja':''),6.2,0,cx[0]-CW+4-xL-lw-4),xL+lw+4,yy,6.2,0,PC.mu);
-          PCOL.forEach(([cc],m)=>TR(nf0(w.c[cc+'F']),cx[m],yy,cc==='avista'?7.9:7.5,1,KC[cc]));});
-        if(r.fx.length){yy-=8.5;T(pfit('* Sem '+r.fx.map(w=>w.x+' ('+kmNome(w.l)+')').join('; ')+': não existe nessa medida.',5.8,0,xR-xL),xL,yy,5.8,0,PC.mu);}
-        if(r.k.obs){yy-=8.5;T(pfit(r.k.obs,6.2,0,xR-xL),xL,yy,6.2,0,PC.mu);}});
-      y-=rh+6;}};
+      const rows=MS.map(l=>{const v=l===l0?null:kitVar(k,l),kk=v||k,c=kitCalc(kk);return{l,c,its:c.L,falta:v?(v.falta||[]):[],med:v?v.med:(b0?nbr(+b0.larg,2)+' × '+nbr(+b0.comp,2):''),loja:l===l0};});
+      const inner=cw-2*P-3,d=kitCalc(k).d,nm=pwrap(k.nome,8.8,1,inner-3*CW-2,2);
+      const h=P+nm.length*10.5+(d?8:0)+1+sum(rows,w=>RH+(w.its.length+w.falta.length)*IH+2)+(k.obs?8.5:0)+P-2;return{k,nm,d,rows,h};};
+    const draw=(r,x0,y0)=>{const rh=r.h,xL=x0+P+3,xR=x0+cw-P,cx=[xR-2*CW,xR-CW,xR];
+      R(x0,y0-rh,cw,rh,7,PC.w,PC.line,0.7);R(x0,y0-rh,3.5,rh,[7,0,0,7],PC.gold2c);
+      let yy=y0-P-7;r.nm.forEach((t,n)=>T(t,xL,yy-n*10.5,8.8,1,PC.ink));
+      PCOL.forEach(([cc,n2],n)=>TR(n2.toUpperCase(),cx[n],yy,5.6,1,KC[cc],0.3));
+      yy-=(r.nm.length-1)*10.5;if(r.d){yy-=8;T(nbr(r.d*100,1)+'% de desconto já aplicado nos preços',xL,yy,6.2,1,PC.ok);}
+      yy-=2.5;pg.push({line:1,x:xL,x2:xR,y:r2p(yy),col:PC.line,lw:0.4});
+      r.rows.forEach((w,wi)=>{yy-=RH;const lb=w.l?kmNome(w.l).toUpperCase():'KIT',multi=r.rows.length>1;
+        if(w.loja&&multi)R(xL-3,yy-2.8,xR-xL+5,RH-0.4,3,'0.985 0.95 0.86');
+        T(lb,xL,yy,7.4,1,PC.ink);const lw=pw(lb,7.4,1);if(w.med)T(pfit(w.med+(w.loja&&multi?' · loja':''),6.2,0,cx[0]-CW+4-xL-lw-4),xL+lw+4,yy,6.2,0,PC.mu);
+        PCOL.forEach(([cc],m)=>TR(nf0(w.c[cc+'F']),cx[m],yy,cc==='avista'?8:7.6,1,KC[cc]));
+        w.its.forEach(x=>{yy-=IH;const t=(x.q>1?nbr(x.q,0)+'× ':'')+tc(x.nome);T(pfit(t,6.3,0,cx[0]-CW+4-xL-6),xL+6,yy,6.3,0,PC.mu);PCOL.forEach(([cc],m)=>TR(nf0(kitLin(x,cc,w.c.d)),cx[m],yy,6.3,0,PC.mu));});
+        w.falta.forEach(f=>{yy-=IH;T(pfit('sem '+f+': não existe nessa medida',6.1,0,xR-xL-6),xL+6,yy,6.1,0,PC.bad||PC.mu);});
+        yy-=2;if(wi<r.rows.length-1)pg.push({line:1,x:xL,x2:xR,y:r2p(yy+0.5),col:PC.line,lw:0.3});});
+      if(r.k.obs){yy-=8.5;T(pfit(r.k.obs,6.2,0,xR-xL),xL,yy,6.2,0,PC.mu);}};
+    /* ordem da loja: desce a coluna da esquerda e depois a da direita; na última página equilibra as duas colunas */
+    let L=K.map(lay);const H=r=>r.h+6;
+    while(L.length){const av=y-BOT;if(av<60){newPage();continue;}
+      let n0=0,h0=0;while(n0<L.length&&h0+H(L[n0])<=av){h0+=H(L[n0]);n0++;}
+      if(!n0){newPage();continue;}
+      let n1=n0,h1=0;while(n1<L.length&&h1+H(L[n1])<=av){h1+=H(L[n1]);n1++;}
+      if(n1===L.length){let best=n0,bm=1e9;for(let k2=1;k2<=n0;k2++){const a2=sum(L.slice(0,k2),H),b2=sum(L.slice(k2),H);if(b2<=av&&Math.max(a2,b2)<bm){bm=Math.max(a2,b2);best=k2;}}n0=best;}
+      const y0=y;let yl=y0;L.slice(0,n0).forEach(r=>{draw(r,M,yl);yl-=H(r);});
+      let yr=y0;const rest=L.slice(n0,n1===L.length?L.length:n1);rest.forEach(r=>{draw(r,M+cw+g,yr);yr-=H(r);});
+      L=L.slice(n0+rest.length);y=Math.min(yl,yr);if(L.length)newPage();}};
   const kitsBlock=K=>kitsGrid(K);
   /* quadro de totais */
   const totals=rows=>{const w=250,x=M+TW-w,h=rows.length*21+12;need(h);R(x,y-h,w,h,11,PC.cream,PC.line,0.7);let yy=y-19;
