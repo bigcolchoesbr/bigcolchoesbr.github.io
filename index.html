@@ -567,7 +567,7 @@ body.edit .dash>.blk{outline-offset:2px}
 .ko-l{max-height:60vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px;user-select:none}.ko-r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--card,#fff)}.ko-r:last-child{border-bottom:0}.ko-r b{flex:1;font-size:14px}.ko-h{cursor:grab;font-size:20px;line-height:1;padding:6px 8px;color:var(--mu);touch-action:none;border-radius:6px}.ko-h:hover{background:var(--hl)}.ko-n{width:54px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit}.ko-drag{background:var(--hl);box-shadow:0 6px 18px rgba(0,0,0,.15);position:relative;z-index:2}
 .kit-ord{display:inline-flex;align-items:center;gap:2px;margin-right:8px;vertical-align:middle}.kob{border:1px solid var(--line);background:var(--card,#fff);border-radius:6px;width:26px;height:24px;font-size:11px;line-height:1;cursor:pointer;color:var(--ink);padding:0}.kob:disabled{opacity:.3;cursor:default}.kob:not(:disabled):hover{background:var(--hl)}.kon{font-size:12px;min-width:22px;text-align:center;color:var(--mu)}.kit-h>b{flex:1;text-align:left}
 .kit-t{overflow-x:auto;margin:0 -4px}.kit-t table{width:100%;border-collapse:collapse;font-size:13px}.kit-t th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600;text-align:left;padding:4px;border-bottom:1px solid var(--line)}.kit-t th.r,.kit-t td.r{text-align:right;white-space:nowrap}.kit-t td{padding:2px 4px;vertical-align:top}.kit-t tr.nm td{padding-top:7px}.kit-t tr.pr td{padding-bottom:7px;border-bottom:1px dashed var(--line);font-size:13px}.kit-t tr:last-child td{border-bottom:0}.kit-t td small{color:var(--mu)}.kit-t .pq{font-weight:700;color:var(--goldtx)}.kit-t tr.pr td:last-child{font-weight:700;color:var(--goldtx)}.kit-t tr.nm td{font-weight:600}.kit-n{display:block;font-size:11.5px;color:var(--mu);margin:6px 4px 0}
-.kit-p{display:grid;gap:5px}
+.kit-p{display:grid;gap:5px}.kit-m{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.kit-m button{font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--tx);cursor:pointer;min-height:36px}.kit-m button i{font-style:normal;font-weight:500;font-size:11px;color:var(--mu)}.kit-m button.on{background:#2a2414;color:#fff;border-color:#2a2414}.kit-m button.on i{color:#e9d9ad}.kit-vn{font-size:12.5px;background:#fff7e0;border:1px solid #f0d58f;border-radius:8px;padding:7px 10px;margin:6px 0 2px;line-height:1.4}.kit-var{outline:2px solid #f0cf7c}
 .kit-p>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;min-width:0;display:flex;align-items:baseline;gap:10px}
 .kit-p span{flex:1;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
 .kit-p s{font-size:12px;color:var(--mu);white-space:nowrap}.kit-p b{font-family:var(--fd);font-size:17px;color:var(--goldtx);white-space:nowrap}
@@ -1698,7 +1698,8 @@ function docPdf(o){
     const lay=k=>{const c=kitCalc(k),pill=c.d?nbr(c.d*100,1)+'% off':'',pwd=pill?pw(pill,7,1)+14:0,inner=cw-P2*2-3,nm=pwrap(k.nome,10.5,1,inner-(pill?pwd+6:0)-(one?3*CW:0),2);
       const nameW=one?inner-3*CW-10:inner,its=c.L.map(x=>{const q=nbr(x.q,0)+'×',qw=Math.max(pw(q,FS,1),13)+4,med=x.med&&x.med!=='—'?x.med:'',L=pwrap(x.nome,FS,0,nameW-qw,2),room=nameW-qw-pw(L[L.length-1],FS,0)-5,mi=!!med&&pw(med,6.8,0)<=room;
         return{x,q,qw,L,med,mi,h:8+(L.length-1)*10+(med&&!mi?8.5:0)+(one?0:10)+5};});
-      const h=P2+nm.length*12.5+15+sum(its,t=>t.h)+3+(c.d?11:0)+18+(k.obs?12:0)+P2-2;return{k,c,pill,pwd,nm,its,h};};
+      const b0=kitBase(k),l0=b0?r2(+b0.larg):0,vars=kitMedidas(k).filter(l=>l!==l0).map(l=>{const v=kitVar(k,l);return{l,c:kitCalc(v),x:(v.falta||[]).join(', ')};});
+      const h=P2+nm.length*12.5+15+sum(its,t=>t.h)+3+(c.d?11:0)+18+(vars.length?13+vars.length*10.5+(vars.some(v=>v.x)?9:0):0)+(k.obs?12:0)+P2-2;return{k,c,pill,pwd,nm,its,h,vars};};
     for(let i=0;i<K.length;i+=(one?1:2)){const row=K.slice(i,i+(one?1:2)).map(lay),rh=Math.max(...row.map(r=>r.h));need(rh);
       row.forEach((r,j)=>{const x0=M+j*(cw+g),y0=y,c=r.c,xL=x0+P2+3,xR=x0+cw-P2,cx=[xR-2*CW,xR-CW,xR];
         R(x0,y0-rh,cw,rh,10,PC.w,PC.line,0.8);R(x0,y0-rh,4,rh,[10,0,0,10],PC.gold2c);
@@ -1721,6 +1722,9 @@ function docPdf(o){
         PCOL.forEach(([cc],m)=>{const av=cc==='avista';R(cx[m]-CW+5,by,CW-3,bh,5,KC[cc][0]);TR(nf2(c[cc+'F']),cx[m]-4,by+5.4,av?10:9.4,1,PC.w);});
         /* faixas coloridas atrás de cada coluna (desenhadas por baixo do texto) */
         pg.splice(bandIdx,0,...PCOL.map(([cc],m)=>({rr:1,x:cx[m]-CW+5,y:by,w:CW-3,h:bandTop-by,r:5,fill:KC[cc][1]})));
+        if(r.vars.length){let vy=by-11;T('O MESMO KIT EM OUTRAS MEDIDAS',xL,vy,6.2,1,PC.mu,0.4);vy-=3;pg.push({line:1,x:xL,x2:xR,y:r2p(vy),col:PC.line,lw:0.4});
+          r.vars.forEach(v=>{vy-=8.5;T(kmNome(v.l).toUpperCase()+(v.x?' *':''),xL,vy,7.6,1,PC.ink);PCOL.forEach(([cc],m)=>TR(nf2(v.c[cc+'F']),cx[m]-1,vy,cc==='avista'?8:7.6,1,KC[cc][0]));vy-=2;});
+          const fx=r.vars.filter(v=>v.x);if(fx.length)T(pfit('* Sem '+fx.map(v=>v.x+' ('+kmNome(v.l)+')').join('; ')+': não existe nessa medida.',6.4,0,xR-xL),xL,vy-7,6.4,0,PC.mu);}
         if(r.k.obs)T(pfit(r.k.obs,7.2,0,xR-xL),xL,y0-rh+P2-1,7.2,0,PC.mu);});
       y-=rh+8;}};
   const kitsBlock=K=>kitsGrid(K);
@@ -2757,10 +2761,28 @@ async function kitMover(id,dir){
   const [k]=K.splice(i,1);K.splice(j,0,k);
   for(let n=0;n<K.length;n++){const o=K[n],v=(n+1)*10;if(Number(o.ordem)!==v){const d=Object.assign({},o);delete d.id;d.ordem=v;await save('kits',o.id,d);}}
 }
+/* Kit em outras medidas: troca colchão, base e o que tiver medida de cama pelo mesmo modelo na medida escolhida. */
+const KMED_N={0.78:'Solteiro',0.88:'Solteiro',0.96:'Solteirão',1.08:'Viúva',1.28:'Casal',1.38:'Casal',1.58:'Queen',1.93:'King'};
+const kmNome=l=>largNome(l)||KMED_N[r2(l)]||nbr(l,2).replace('.',',');
+const kmExato=p=>['colchao','base','conj'].includes(cbTipo(p));
+const kmCama=p=>p&&(Number(p.larg)||0)>=0.75&&(kmExato(p)?(Number(p.comp)||0)>=1.8:/PROTETOR|LENCOL|LENÇOL|SAIA|CABECEIRA/i.test(p.nome));
+function kitBase(k){const P=(k.itens||[]).filter(i=>i.t!=='a').map(i=>byId('produtos',i.id)).filter(Boolean);return P.find(p=>cbTipo(p)==='colchao')||P.find(p=>cbTipo(p)==='conj')||P.find(kmCama)||null;}
+function kitMedidas(k){const b=kitBase(k);if(!b)return [];const n=anNorm(b.nome);return [...new Set(S.produtos.filter(p=>anNorm(p.nome)===n&&kmCama(p)).map(p=>r2(Number(p.larg)||0)))].sort((a,b)=>a-b);}
+function kitVar(k,l){const b=kitBase(k),out={nome:k.nome,desc:k.desc,itens:[],aviso:[]};if(!b)return out;
+  const tol=p=>kmExato(p)?0.005:0.1,pick=(n,alt,comp)=>S.produtos.filter(p=>anNorm(p.nome)===n&&Math.abs((Number(p.larg)||0)-l)<tol(p)).sort((a,c)=>Math.abs(+a.larg-l)-Math.abs(+c.larg-l)).sort((a,c)=>(Math.abs((+a.alt||0)-alt)-Math.abs((+c.alt||0)-alt))||((comp!=null?Math.abs((+a.comp||0)-comp)-Math.abs((+c.comp||0)-comp):0)))[0]||null;
+  const bc=pick(anNorm(b.nome),+b.alt||0,null),comp=bc?+bc.comp:null,BK=bpKits();
+  (k.itens||[]).forEach(it=>{const p=it.t!=='a'?byId('produtos',it.id):null;
+    if(!p||!kmCama(p)||Math.abs((Number(p.larg)||0)-l)<tol(p)){out.itens.push(Object.assign({},it));return;}
+    let q=pick(anNorm(p.nome),+p.alt||0,comp);
+    if(!q&&cbTipo(p)==='base'){const bn=bpGet(anNorm(b.nome),String(l),BK);if(bn&&bn!=='-'){q=pick(bn,+p.alt||0,comp);if(q)out.aviso.push(tc(p.nome)+' não tem nessa medida: troquei por '+tc(q.nome)+'.');}}
+    if(q)out.itens.push(Object.assign({},it,{id:q.id,nome:q.nome}));else{out.aviso.push(tc(p.nome)+' não existe em '+kmNome(l)+': ficou fora do preço.');(out.falta=out.falta||[]).push(tc(p.nome));}});
+  return out;}
 function vKits(){
   const K=kitOrd();
   return '<div class="bar"><p class="note" style="margin:0;flex:1;min-width:220px">Monte kits com qualquer produto do cadastro ou preço avulso (colchão, base, travesseiros, protetores…). O preço do kit é a soma dos preços de venda, com desconto opcional. Em <b>Organizar kits</b> você arrasta os kits para a mesma ordem da loja: a tela e o PDF seguem essa ordem.</p><button class="btn w" type="button" id="k-new">Montar novo kit</button>'+(K.length>1?'<button class="btn alt w" type="button" id="k-org">Organizar kits</button>':'')+''+(K.length?'<button class="btn alt" type="button" id="k-pdfall">PDF de todos os kits</button>':'')+'</div>'
-   +(K.length?'<div class="kitg">'+K.map(k=>{const c=kitCalc(k);const pos=K.indexOf(k);return '<div class="kit"><div class="kit-h"><span class="kit-ord"><b class="kon">'+(pos+1)+'º</b></span><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
+   +(K.length?'<div class="kitg">'+K.map(k=>{const b0=kitBase(k),l0=b0?r2(+b0.larg):0,MS=kitMedidas(k),ls=(F.kmed||{})[k.id],vv=ls&&ls!==l0&&MS.includes(ls)?kitVar(k,ls):null,c=kitCalc(vv||k);const pos=K.indexOf(k);return '<div class="kit'+(vv?' kit-var':'')+'"><div class="kit-h"><span class="kit-ord"><b class="kon">'+(pos+1)+'º</b></span><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
+     +(MS.length>1?'<div class="kit-m">'+MS.map(l=>'<button type="button" class="'+((vv?ls:l0)===l?'on':'')+'" data-kmed="'+esc(k.id)+'|'+l+'">'+esc(kmNome(l))+(l===l0?' <i>loja</i>':'')+'</button>').join('')+'</div>':'')
+     +(vv?'<div class="kit-vn">Preço em <b>'+esc(kmNome(ls))+'</b> (o kit montado na loja é '+esc(kmNome(l0))+').'+vv.aviso.map(a=>'<br>⚠ '+esc(a)).join('')+'</div>':'')
      +'<div class="kit-t"><table><thead><tr>'+PCOL.map(([cc,n])=>'<th class="r">'+n+'</th>').join('')+'</tr></thead><tbody>'+c.L.map(x=>'<tr class="nm"><td colspan="'+PCOL.length+'"><span class="pq">'+nbr(x.q,0)+'×</span> '+esc(x.nome)+' <small>'+esc(x.med)+'</small>'+(x.av?' <span class="bd pos">avulso</span>':'')+(x.ok?'':' <span class="bd neg">removido do cadastro</span>')+'</td></tr><tr class="pr">'+PCOL.map(([cc])=>'<td class="r">'+brl(kitLin(x,cc,c.d))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(c.L.length>1?'<small class="kit-n">Preço de cada item dentro do kit'+(c.d?' (já com o desconto)':'')+'. Para tirar um item, é só diminuir o valor dele do total.</small>':'')+'</div>'
      +'<div class="kit-p">'+PCOL.map(([cc,n])=>'<div><span>'+n+'</span>'+(c.d?'<s>'+brl(c[cc])+'</s>':'')+'<b>'+brl(c[cc+'F'])+'</b></div>').join('')+'</div>'
      +'<small class="kit-c">Custo '+brl(c.custo)+' · lucro bruto à vista '+brl(c.avistaF-c.custo)+(k.obs?' · '+esc(k.obs):'')+'</small>'
@@ -3128,6 +3150,7 @@ M.addEventListener('click',async e=>{
   if(t.id==='k-pdfall'){kitPdf(kitOrd().map(k=>k.id));return;}
   if(t.id==='k-org'){kitOrganizar();return;}
   if(D.kmv){const b=t.closest('[data-kmv]');if(b)b.disabled=true;kitMover(D.kid,D.kmv);return;}
+  if(D.kmed){const [kid,l]=D.kmed.split('|');F.kmed=F.kmed||{};F.kmed[kid]=Number(l);render();return;}
   if(D.kpdf){kitPdf([D.kpdf]);return;}
   if(D.kedit){kitForm(D.kedit);return;}
   if(D.kdup){kitForm(D.kdup,1);return;}
