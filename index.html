@@ -1711,8 +1711,7 @@ function docPdf(o){
       yy-=(r.nm.length-1)*10.5;if(r.d){yy-=8;T(nbr(r.d*100,1)+'% de desconto já aplicado nos preços',xL,yy,6.2,1,PC.ok);}
       yy-=2.5;pg.push({line:1,x:xL,x2:xR,y:r2p(yy),col:PC.line,lw:0.4});
       r.rows.forEach((w,wi)=>{const lb=w.l?kmNome(w.l).toUpperCase():'KIT',multi=r.rows.length>1,hb=8+(w.its.length+w.falta.length)*IH+RH;
-        if(w.loja&&multi)R(xL-3,yy-hb+0.5,xR-xL+5,hb-1,3,'0.985 0.95 0.86');
-        yy-=8;T(lb,xL,yy,7.2,1,PC.ink);const lw=pw(lb,7.2,1);if(w.med)T(pfit(w.med+(w.loja&&multi?' · montado na loja':''),6.1,0,xR-xL-lw-4),xL+lw+4,yy,6.1,0,PC.mu);
+        yy-=8;T(lb,xL,yy,7.2,1,PC.ink);const lw=pw(lb,7.2,1);if(w.med)T(pfit(w.med,6.1,0,xR-xL-lw-4),xL+lw+4,yy,6.1,0,PC.mu);
         w.its.forEach(x=>{yy-=IH;const t=(x.q>1?nbr(x.q,0)+'× ':'')+tc(x.nome);T(pfit(t,6.4,0,cx[0]-CW+4-xL-6),xL+6,yy,6.4,0,PC.mu);PCOL.forEach(([cc],m)=>TR(nf0(kitLin(x,cc,w.c.d)),cx[m],yy,6.4,0,PC.mu));});
         w.falta.forEach(f=>{yy-=IH;T(pfit('sem '+f+': não existe nessa medida',6.1,0,xR-xL-6),xL+6,yy,6.1,0,PC.bad||PC.mu);});
         yy-=RH;T('TOTAL',xL+6,yy,6.4,1,PC.ink,0.4);PCOL.forEach(([cc],m)=>TR(nf0(w.c[cc+'F']),cx[m],yy,cc==='avista'?8:7.6,1,KC[cc]));
@@ -2785,7 +2784,7 @@ function vKits(){
   const K=kitOrd();
   return '<div class="bar"><p class="note" style="margin:0;flex:1;min-width:220px">Monte kits com qualquer produto do cadastro ou preço avulso (colchão, base, travesseiros, protetores…). O preço do kit é a soma dos preços de venda, com desconto opcional. Em <b>Organizar kits</b> você arrasta os kits para a mesma ordem da loja: a tela e o PDF seguem essa ordem.</p><button class="btn w" type="button" id="k-new">Montar novo kit</button>'+(K.length>1?'<button class="btn alt w" type="button" id="k-org">Organizar kits</button>':'')+''+(K.length?'<button class="btn alt" type="button" id="k-pdfall">PDF de todos os kits</button>':'')+'</div>'
    +(K.length?'<div class="kitg">'+K.map(k=>{const b0=kitBase(k),l0=b0?r2(+b0.larg):0,MS=kitMedidas(k),ls=0,vv=null,c=kitCalc(vv||k);const pos=K.indexOf(k);return '<div class="kit'+(vv?' kit-var':'')+'"><div class="kit-h"><span class="kit-ord"><b class="kon">'+(pos+1)+'º</b></span><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
-     +'<div class="kit-t"><table><thead><tr><th></th>'+PCOL.map(([cc,n])=>'<th class="r k-'+cc+'">'+n+'</th>').join('')+'</tr></thead>'+kitZonas(k).map(z=>'<tbody class="kz'+(z.loja&&z.multi?' lj':'')+'"><tr class="kz-h"><td colspan="4"><b>'+esc(z.l?kmNome(z.l).toUpperCase():'KIT')+'</b> <small>'+esc(z.med)+(z.loja&&z.multi?' · montado na loja':'')+'</small></td></tr>'
+     +'<div class="kit-t"><table><thead><tr><th></th>'+PCOL.map(([cc,n])=>'<th class="r k-'+cc+'">'+n+'</th>').join('')+'</tr></thead>'+kitZonas(k).map(z=>'<tbody class="kz"><tr class="kz-h"><td colspan="4"><b>'+esc(z.l?kmNome(z.l).toUpperCase():'KIT')+'</b> <small>'+esc(z.med)+'</small></td></tr>'
        +z.its.map(x=>'<tr class="kz-i"><td>'+(x.q>1?nbr(x.q,0)+'× ':'')+esc(tc(x.nome))+(x.av?' <span class="bd pos">avulso</span>':'')+(x.ok?'':' <span class="bd neg">removido</span>')+'</td>'+PCOL.map(([cc])=>'<td class="r">'+nbr(kitLin(x,cc,z.c.d),0)+'</td>').join('')+'</tr>').join('')
        +z.falta.map(f=>'<tr class="kz-f"><td colspan="4">sem '+esc(f)+': não existe nessa medida</td></tr>').join('')+z.troca.map(f=>'<tr class="kz-f ok"><td colspan="4">'+esc(f)+'</td></tr>').join('')
        +'<tr class="kz-t"><td>Total do kit</td>'+PCOL.map(([cc])=>'<td class="r k-'+cc+'">'+(z.c.d?'<s>'+nbr(z.c[cc],0)+'</s> ':'')+nbr(z.c[cc+'F'],0)+'</td>').join('')+'</tr></tbody>').join('')+'</table></div>'
