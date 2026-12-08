@@ -567,7 +567,11 @@ body.edit .dash>.blk{outline-offset:2px}
 .ko-l{max-height:60vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px;user-select:none}.ko-r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--card,#fff)}.ko-r:last-child{border-bottom:0}.ko-r b{flex:1;font-size:14px}.ko-h{cursor:grab;font-size:20px;line-height:1;padding:6px 8px;color:var(--mu);touch-action:none;border-radius:6px}.ko-h:hover{background:var(--hl)}.ko-n{width:54px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit}.ko-drag{background:var(--hl);box-shadow:0 6px 18px rgba(0,0,0,.15);position:relative;z-index:2}
 .kit-ord{display:inline-flex;align-items:center;gap:2px;margin-right:8px;vertical-align:middle}.kob{border:1px solid var(--line);background:var(--card,#fff);border-radius:6px;width:26px;height:24px;font-size:11px;line-height:1;cursor:pointer;color:var(--ink);padding:0}.kob:disabled{opacity:.3;cursor:default}.kob:not(:disabled):hover{background:var(--hl)}.kon{font-size:12px;min-width:22px;text-align:center;color:var(--mu)}.kit-h>b{flex:1;text-align:left}
 .kit-t{overflow-x:auto;margin:0 -4px}.kit-t table{width:100%;border-collapse:collapse;font-size:13px}.kit-t th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600;text-align:left;padding:4px;border-bottom:1px solid var(--line)}.kit-t th.r,.kit-t td.r{text-align:right;white-space:nowrap}.kit-t td{padding:2px 4px;vertical-align:top}.kit-t tr.nm td{padding-top:7px}.kit-t tr.pr td{padding-bottom:7px;border-bottom:1px dashed var(--line);font-size:13px}.kit-t tr:last-child td{border-bottom:0}.kit-t td small{color:var(--mu)}.kit-t .pq{font-weight:700;color:var(--goldtx)}.kit-t tr.pr td:last-child{font-weight:700;color:var(--goldtx)}.kit-t tr.nm td{font-weight:600}.kit-n{display:block;font-size:11.5px;color:var(--mu);margin:6px 4px 0}
-.kit-p{display:grid;gap:5px}.kit-m{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.kit-m button{font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--tx);cursor:pointer;min-height:36px}.kit-m button i{font-style:normal;font-weight:500;font-size:11px;color:var(--mu)}.kit-m button.on{background:#2a2414;color:#fff;border-color:#2a2414}.kit-m button.on i{color:#e9d9ad}.kit-vn{font-size:12.5px;background:#fff7e0;border:1px solid #f0d58f;border-radius:8px;padding:7px 10px;margin:6px 0 2px;line-height:1.4}.kit-var{outline:2px solid #f0cf7c}
+.kit-p{display:grid;gap:5px}.kit-t .kz-h td{padding:9px 4px 3px;font-size:12.5px;border-top:1px solid var(--line)}.kit-t .kz:first-of-type .kz-h td{border-top:0}.kit-t .kz-h small{color:var(--mu);font-size:11px}.kit-t .kz.lj td{background:#fdf6e0}
+.kit-t .kz-i td{font-size:12px;color:var(--mu);padding:1px 4px}.kit-t .kz-f td{font-size:11.5px;color:var(--bad);padding:1px 4px}.kit-t .kz-f.ok td{color:var(--warn)}
+.kit-t .kz-t td{font-weight:800;font-size:13.5px;padding:2px 4px 7px}.kit-t .kz-t td:first-child{font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}.kit-t .kz-t s{font-weight:500;font-size:11px;color:var(--mu)}
+.kit-t .k-tabela{color:#25508f}.kit-t .k-cartao{color:#6b3da0}.kit-t .k-avista{color:#1e7340}.kit-t thead th{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}
+.kit-m{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}.kit-m button{font:inherit;font-size:13px;font-weight:600;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--tx);cursor:pointer;min-height:36px}.kit-m button i{font-style:normal;font-weight:500;font-size:11px;color:var(--mu)}.kit-m button.on{background:#2a2414;color:#fff;border-color:#2a2414}.kit-m button.on i{color:#e9d9ad}.kit-vn{font-size:12.5px;background:#fff7e0;border:1px solid #f0d58f;border-radius:8px;padding:7px 10px;margin:6px 0 2px;line-height:1.4}.kit-var{outline:2px solid #f0cf7c}
 .kit-p>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;min-width:0;display:flex;align-items:baseline;gap:10px}
 .kit-p span{flex:1;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
 .kit-p s{font-size:12px;color:var(--mu);white-space:nowrap}.kit-p b{font-family:var(--fd);font-size:17px;color:var(--goldtx);white-space:nowrap}
@@ -1696,27 +1700,26 @@ function docPdf(o){
   /* cartões de kit, iguais aos do sistema */
   /* Kits no PDF: compacto, 2 colunas encaixadas. Cada kit = nome + um bloco igual para cada medida:
      linha da medida com o TOTAL do kit e, logo abaixo, o preço de cada item (colchão, base…) em letra menor. */
-  const kitsGrid=K=>{const KC={tabela:'0.145 0.31 0.561',cartao:'0.42 0.239 0.627',avista:'0.118 0.45 0.251'},g=8,cw=(TW-g)/2,P=7,CW=44,RH=10.6,IH=7.9,nf0=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:0});
-    const lay=k=>{const b0=kitBase(k),l0=b0?r2(+b0.larg):0;let MS=b0?kitMedidas(k):[];if(!MS.length)MS=[l0];
-      const rows=MS.map(l=>{const v=l===l0?null:kitVar(k,l),kk=v||k,c=kitCalc(kk);return{l,c,its:c.L,falta:v?(v.falta||[]):[],med:v?v.med:(b0?nbr(+b0.larg,2)+' × '+nbr(+b0.comp,2):''),loja:l===l0};});
+  const kitsGrid=K=>{const KC={tabela:'0.145 0.31 0.561',cartao:'0.42 0.239 0.627',avista:'0.118 0.45 0.251'},g=8,cw=(TW-g)/2,P=6,CW=40,RH=9.8,IH=7.3,nf0=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:0});
+    const lay=k=>{const rows=kitZonas(k);
       const inner=cw-2*P-3,d=kitCalc(k).d,nm=pwrap(k.nome,8.8,1,inner-3*CW-2,2);
-      const h=P+nm.length*10.5+(d?8:0)+1+sum(rows,w=>RH+(w.its.length+w.falta.length)*IH+2)+(k.obs?8.5:0)+P-2;return{k,nm,d,rows,h};};
+      const h=P+nm.length*10.5+(d?8:0)+1+sum(rows,w=>8+(w.its.length+w.falta.length)*IH+RH+1)+(k.obs?8.5:0)+P-2;return{k,nm,d,rows,h};};
     const draw=(r,x0,y0)=>{const rh=r.h,xL=x0+P+3,xR=x0+cw-P,cx=[xR-2*CW,xR-CW,xR];
       R(x0,y0-rh,cw,rh,7,PC.w,PC.line,0.7);R(x0,y0-rh,3.5,rh,[7,0,0,7],PC.gold2c);
       let yy=y0-P-7;r.nm.forEach((t,n)=>T(t,xL,yy-n*10.5,8.8,1,PC.ink));
       PCOL.forEach(([cc,n2],n)=>TR(n2.toUpperCase(),cx[n],yy,5.6,1,KC[cc],0.3));
       yy-=(r.nm.length-1)*10.5;if(r.d){yy-=8;T(nbr(r.d*100,1)+'% de desconto já aplicado nos preços',xL,yy,6.2,1,PC.ok);}
       yy-=2.5;pg.push({line:1,x:xL,x2:xR,y:r2p(yy),col:PC.line,lw:0.4});
-      r.rows.forEach((w,wi)=>{yy-=RH;const lb=w.l?kmNome(w.l).toUpperCase():'KIT',multi=r.rows.length>1;
-        if(w.loja&&multi)R(xL-3,yy-2.8,xR-xL+5,RH-0.4,3,'0.985 0.95 0.86');
-        T(lb,xL,yy,7.4,1,PC.ink);const lw=pw(lb,7.4,1);if(w.med)T(pfit(w.med+(w.loja&&multi?' · loja':''),6.2,0,cx[0]-CW+4-xL-lw-4),xL+lw+4,yy,6.2,0,PC.mu);
-        PCOL.forEach(([cc],m)=>TR(nf0(w.c[cc+'F']),cx[m],yy,cc==='avista'?8:7.6,1,KC[cc]));
-        w.its.forEach(x=>{yy-=IH;const t=(x.q>1?nbr(x.q,0)+'× ':'')+tc(x.nome);T(pfit(t,6.3,0,cx[0]-CW+4-xL-6),xL+6,yy,6.3,0,PC.mu);PCOL.forEach(([cc],m)=>TR(nf0(kitLin(x,cc,w.c.d)),cx[m],yy,6.3,0,PC.mu));});
+      r.rows.forEach((w,wi)=>{const lb=w.l?kmNome(w.l).toUpperCase():'KIT',multi=r.rows.length>1,hb=8+(w.its.length+w.falta.length)*IH+RH;
+        if(w.loja&&multi)R(xL-3,yy-hb+0.5,xR-xL+5,hb-1,3,'0.985 0.95 0.86');
+        yy-=8;T(lb,xL,yy,7.2,1,PC.ink);const lw=pw(lb,7.2,1);if(w.med)T(pfit(w.med+(w.loja&&multi?' · montado na loja':''),6.1,0,xR-xL-lw-4),xL+lw+4,yy,6.1,0,PC.mu);
+        w.its.forEach(x=>{yy-=IH;const t=(x.q>1?nbr(x.q,0)+'× ':'')+tc(x.nome);T(pfit(t,6.4,0,cx[0]-CW+4-xL-6),xL+6,yy,6.4,0,PC.mu);PCOL.forEach(([cc],m)=>TR(nf0(kitLin(x,cc,w.c.d)),cx[m],yy,6.4,0,PC.mu));});
         w.falta.forEach(f=>{yy-=IH;T(pfit('sem '+f+': não existe nessa medida',6.1,0,xR-xL-6),xL+6,yy,6.1,0,PC.bad||PC.mu);});
-        yy-=2;if(wi<r.rows.length-1)pg.push({line:1,x:xL,x2:xR,y:r2p(yy+0.5),col:PC.line,lw:0.3});});
+        yy-=RH;T('TOTAL',xL+6,yy,6.4,1,PC.ink,0.4);PCOL.forEach(([cc],m)=>TR(nf0(w.c[cc+'F']),cx[m],yy,cc==='avista'?8:7.6,1,KC[cc]));
+        yy-=1;if(wi<r.rows.length-1)pg.push({line:1,x:xL,x2:xR,y:r2p(yy+0.5),col:PC.line,lw:0.3});});
       if(r.k.obs){yy-=8.5;T(pfit(r.k.obs,6.2,0,xR-xL),xL,yy,6.2,0,PC.mu);}};
     /* ordem da loja: desce a coluna da esquerda e depois a da direita; na última página equilibra as duas colunas */
-    let L=K.map(lay);const H=r=>r.h+6;
+    let L=K.map(lay);const H=r=>r.h+5;
     while(L.length){const av=y-BOT;if(av<60){newPage();continue;}
       let n0=0,h0=0;while(n0<L.length&&h0+H(L[n0])<=av){h0+=H(L[n0]);n0++;}
       if(!n0){newPage();continue;}
@@ -2775,14 +2778,17 @@ function kitVar(k,l){const b=kitBase(k),out={nome:k.nome,desc:k.desc,itens:[],av
     if(!q&&cbTipo(p)==='base'){const bn=bpGet(anNorm(b.nome),String(l),BK);if(bn&&bn!=='-'){q=pick(bn,+p.alt||0,comp);if(q)out.aviso.push(tc(p.nome)+' não tem nessa medida: troquei por '+tc(q.nome)+'.');}}
     if(q)out.itens.push(Object.assign({},it,{id:q.id,nome:q.nome}));else{out.aviso.push(tc(p.nome)+' não existe em '+kmNome(l)+': ficou fora do preço.');(out.falta=out.falta||[]).push(tc(p.nome));}});
   return out;}
+/* Todas as medidas do kit, no mesmo formato: itens (preço de cada um) e total. Usado na tela e no PDF. */
+function kitZonas(k){const b0=kitBase(k),l0=b0?r2(+b0.larg):0;let MS=b0?kitMedidas(k):[];if(!MS.length)MS=[l0];
+  return MS.map(l=>{const v=l===l0?null:kitVar(k,l),c=kitCalc(v||k);return{l,c,its:c.L,falta:v?(v.falta||[]):[],troca:v?v.aviso.filter(a=>/troquei/.test(a)):[],med:v?v.med:(b0?nbr(+b0.larg,2)+' × '+nbr(+b0.comp,2):''),loja:l===l0,multi:MS.length>1};});}
 function vKits(){
   const K=kitOrd();
   return '<div class="bar"><p class="note" style="margin:0;flex:1;min-width:220px">Monte kits com qualquer produto do cadastro ou preço avulso (colchão, base, travesseiros, protetores…). O preço do kit é a soma dos preços de venda, com desconto opcional. Em <b>Organizar kits</b> você arrasta os kits para a mesma ordem da loja: a tela e o PDF seguem essa ordem.</p><button class="btn w" type="button" id="k-new">Montar novo kit</button>'+(K.length>1?'<button class="btn alt w" type="button" id="k-org">Organizar kits</button>':'')+''+(K.length?'<button class="btn alt" type="button" id="k-pdfall">PDF de todos os kits</button>':'')+'</div>'
-   +(K.length?'<div class="kitg">'+K.map(k=>{const b0=kitBase(k),l0=b0?r2(+b0.larg):0,MS=kitMedidas(k),ls=(F.kmed||{})[k.id],vv=ls&&ls!==l0&&MS.includes(ls)?kitVar(k,ls):null,c=kitCalc(vv||k);const pos=K.indexOf(k);return '<div class="kit'+(vv?' kit-var':'')+'"><div class="kit-h"><span class="kit-ord"><b class="kon">'+(pos+1)+'º</b></span><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
-     +(MS.length>1?'<div class="kit-m">'+MS.map(l=>'<button type="button" class="'+((vv?ls:l0)===l?'on':'')+'" data-kmed="'+esc(k.id)+'|'+l+'">'+esc(kmNome(l))+' <i>'+nbr(l,2)+(l===l0?' · loja':'')+'</i></button>').join('')+'</div>':'')
-     +(vv?'<div class="kit-vn">Preço em <b>'+esc(kmNome(ls))+'</b> (o kit montado na loja é '+esc(kmNome(l0))+').'+vv.aviso.map(a=>'<br>⚠ '+esc(a)).join('')+'</div>':'')
-     +'<div class="kit-t"><table><thead><tr>'+PCOL.map(([cc,n])=>'<th class="r">'+n+'</th>').join('')+'</tr></thead><tbody>'+c.L.map(x=>'<tr class="nm"><td colspan="'+PCOL.length+'"><span class="pq">'+nbr(x.q,0)+'×</span> '+esc(x.nome)+' <small>'+esc(x.med)+'</small>'+(x.av?' <span class="bd pos">avulso</span>':'')+(x.ok?'':' <span class="bd neg">removido do cadastro</span>')+'</td></tr><tr class="pr">'+PCOL.map(([cc])=>'<td class="r">'+brl(kitLin(x,cc,c.d))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(c.L.length>1?'<small class="kit-n">Preço de cada item dentro do kit'+(c.d?' (já com o desconto)':'')+'. Para tirar um item, é só diminuir o valor dele do total.</small>':'')+'</div>'
-     +'<div class="kit-p">'+PCOL.map(([cc,n])=>'<div><span>'+n+'</span>'+(c.d?'<s>'+brl(c[cc])+'</s>':'')+'<b>'+brl(c[cc+'F'])+'</b></div>').join('')+'</div>'
+   +(K.length?'<div class="kitg">'+K.map(k=>{const b0=kitBase(k),l0=b0?r2(+b0.larg):0,MS=kitMedidas(k),ls=0,vv=null,c=kitCalc(vv||k);const pos=K.indexOf(k);return '<div class="kit'+(vv?' kit-var':'')+'"><div class="kit-h"><span class="kit-ord"><b class="kon">'+(pos+1)+'º</b></span><b>'+esc(k.nome)+'</b>'+(c.d?'<span class="bd est">'+nbr(c.d*100,1)+'% de desconto</span>':'')+'</div>'
+     +'<div class="kit-t"><table><thead><tr><th></th>'+PCOL.map(([cc,n])=>'<th class="r k-'+cc+'">'+n+'</th>').join('')+'</tr></thead>'+kitZonas(k).map(z=>'<tbody class="kz'+(z.loja&&z.multi?' lj':'')+'"><tr class="kz-h"><td colspan="4"><b>'+esc(z.l?kmNome(z.l).toUpperCase():'KIT')+'</b> <small>'+esc(z.med)+(z.loja&&z.multi?' · montado na loja':'')+'</small></td></tr>'
+       +z.its.map(x=>'<tr class="kz-i"><td>'+(x.q>1?nbr(x.q,0)+'× ':'')+esc(tc(x.nome))+(x.av?' <span class="bd pos">avulso</span>':'')+(x.ok?'':' <span class="bd neg">removido</span>')+'</td>'+PCOL.map(([cc])=>'<td class="r">'+nbr(kitLin(x,cc,z.c.d),0)+'</td>').join('')+'</tr>').join('')
+       +z.falta.map(f=>'<tr class="kz-f"><td colspan="4">sem '+esc(f)+': não existe nessa medida</td></tr>').join('')+z.troca.map(f=>'<tr class="kz-f ok"><td colspan="4">'+esc(f)+'</td></tr>').join('')
+       +'<tr class="kz-t"><td>Total do kit</td>'+PCOL.map(([cc])=>'<td class="r k-'+cc+'">'+(z.c.d?'<s>'+nbr(z.c[cc],0)+'</s> ':'')+nbr(z.c[cc+'F'],0)+'</td>').join('')+'</tr></tbody>').join('')+'</table></div>'
      +'<small class="kit-c">Custo '+brl(c.custo)+' · lucro bruto à vista '+brl(c.avistaF-c.custo)+(k.obs?' · '+esc(k.obs):'')+'</small>'
      +'<div class="kit-a"><button class="btn alt sm" type="button" data-kpdf="'+esc(k.id)+'">PDF</button><span class="w" style="display:contents"><button class="btn alt sm" type="button" data-kdup="'+esc(k.id)+'">Duplicar</button><button class="btn alt sm" type="button" data-kedit="'+esc(k.id)+'">Editar</button><button class="btn bad sm" type="button" data-act="del" data-col="kits" data-id="'+esc(k.id)+'">Excluir</button></span></div></div>';}).join('')+'</div>'
      :'<div class="tw"><div class="empty">Nenhum kit montado ainda. Clique em “Montar novo kit”.</div></div>');
