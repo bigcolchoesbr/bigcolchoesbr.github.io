@@ -2766,20 +2766,24 @@ const KMED_N={0.78:'Solteiro',0.88:'Solteiro',0.96:'Solteirão',1.08:'Viúva',1.
 const kmNome=l=>largNome(l)||KMED_N[r2(l)]||nbr(l,2).replace('.',',');
 const kmExato=p=>['colchao','base','conj'].includes(cbTipo(p));
 const kmCama=p=>p&&(Number(p.larg)||0)>=0.75&&(kmExato(p)?(Number(p.comp)||0)>=1.8:/PROTETOR|LENCOL|LENÇOL|SAIA|CABECEIRA/i.test(p.nome));
-function kitBase(k){const P=(k.itens||[]).filter(i=>i.t!=='a').map(i=>byId('produtos',i.id)).filter(Boolean);return P.find(p=>cbTipo(p)==='colchao')||P.find(p=>cbTipo(p)==='conj')||P.find(kmCama)||null;}
-function kitMedidas(k){const b=kitBase(k);if(!b)return [];const n=anNorm(b.nome);return [...new Set(S.produtos.filter(p=>anNorm(p.nome)===n&&kmCama(p)).map(p=>r2(Number(p.larg)||0)))].sort((a,b)=>a-b);}
-function kitVar(k,l){const b=kitBase(k),out={nome:k.nome,desc:k.desc,itens:[],aviso:[]};if(!b)return out;
-  const tol=p=>kmExato(p)?0.005:0.1,pick=(n,alt,comp)=>S.produtos.filter(p=>anNorm(p.nome)===n&&Math.abs((Number(p.larg)||0)-l)<tol(p)).sort((a,c)=>Math.abs(+a.larg-l)-Math.abs(+c.larg-l)).sort((a,c)=>(Math.abs((+a.alt||0)-alt)-Math.abs((+c.alt||0)-alt))||((comp!=null?Math.abs((+a.comp||0)-comp)-Math.abs((+c.comp||0)-comp):0)))[0]||null;
+/* Produtos do cadastro e preços avulsos juntos: o kit pode ter colchão/base lançado como avulso. */
+function kmPool(){const av=(S.avulsos||[]).map(a=>{const n=anNorm(a.nome),l=+a.larg||0,c=+a.comp||0;return Object.assign({},a,{_t:'a',cat:a.cat||(/^BASE|\bBASE\b/.test(n)?'base':/CABECEIRA/.test(n)?'cabeceira':(l>=0.75&&c>=1.8?'colchao':''))});});
+  return S.produtos.map(p=>Object.assign({},p,{_t:'p'})).concat(av);}
+const kmIt=(it,P)=>(P||kmPool()).find(x=>x._t===(it.t==='a'?'a':'p')&&x.id===it.id)||null;
+function kitBase(k){const P=kmPool(),I=(k.itens||[]).map(i=>kmIt(i,P)).filter(Boolean);return I.find(p=>cbTipo(p)==='colchao')||I.find(p=>cbTipo(p)==='conj')||I.find(kmCama)||null;}
+function kitMedidas(k){const b=kitBase(k);if(!b)return [];const n=anNorm(b.nome);return [...new Set(kmPool().filter(p=>p._t==='p'&&anNorm(p.nome)===n&&kmCama(p)).map(p=>r2(Number(p.larg)||0)).concat([r2(+b.larg||0)]))].sort((a,b)=>a-b);}
+function kitVar(k,l){const b=kitBase(k),out={nome:k.nome,desc:k.desc,itens:[],aviso:[]};if(!b)return out;const P=kmPool();
+  const tol=p=>kmExato(p)?0.005:0.1,pick=(n,alt,comp)=>P.filter(p=>anNorm(p.nome)===n&&Math.abs((Number(p.larg)||0)-l)<tol(p)).sort((a,c)=>(a._t===c._t?0:a._t==='p'?-1:1)||(Math.abs(+a.larg-l)-Math.abs(+c.larg-l))||(Math.abs((+a.alt||0)-alt)-Math.abs((+c.alt||0)-alt))||((comp!=null?Math.abs((+a.comp||0)-comp)-Math.abs((+c.comp||0)-comp):0)))[0]||null;
   const bc=pick(anNorm(b.nome),+b.alt||0,null),comp=bc?+bc.comp:null,BK=bpKits();out.med=bc?nbr(+bc.larg,2)+' × '+nbr(+bc.comp,2):'';
-  (k.itens||[]).forEach(it=>{const p=it.t!=='a'?byId('produtos',it.id):null;
+  (k.itens||[]).forEach(it=>{const p=kmIt(it,P);
     if(!p||!kmCama(p)||Math.abs((Number(p.larg)||0)-l)<tol(p)){out.itens.push(Object.assign({},it));return;}
     let q=pick(anNorm(p.nome),+p.alt||0,comp);
     if(!q&&cbTipo(p)==='base'){const bn=bpGet(anNorm(b.nome),String(l),BK);if(bn&&bn!=='-'){q=pick(bn,+p.alt||0,comp);if(q)out.aviso.push(tc(p.nome)+' não tem nessa medida: troquei por '+tc(q.nome)+'.');}}
-    if(q)out.itens.push(Object.assign({},it,{id:q.id,nome:q.nome}));else{out.aviso.push(tc(p.nome)+' não existe em '+kmNome(l)+': ficou fora do preço.');(out.falta=out.falta||[]).push(tc(p.nome));}});
+    if(q)out.itens.push(Object.assign({},it,{t:q._t,id:q.id,nome:q.nome}));else{out.aviso.push(tc(p.nome)+' não existe em '+kmNome(l)+': ficou fora do preço.');(out.falta=out.falta||[]).push(tc(p.nome));}});
   return out;}
 /* Todas as medidas do kit, no mesmo formato: itens (preço de cada um) e total. Usado na tela e no PDF. */
 function kitZonas(k){const b0=kitBase(k),l0=b0?r2(+b0.larg):0;let MS=b0?kitMedidas(k):[];if(!MS.length)MS=[l0];
-  return MS.map(l=>{const v=l===l0?null:kitVar(k,l),c=kitCalc(v||k);return{l,c,its:c.L,falta:v?(v.falta||[]):[],troca:v?v.aviso.filter(a=>/troquei/.test(a)):[],med:v?v.med:(b0?nbr(+b0.larg,2)+' × '+nbr(+b0.comp,2):''),loja:l===l0,multi:MS.length>1};});}
+  return MS.map(l=>{const v=b0?kitVar(k,l):null,c=kitCalc(v||k);return{l,c,its:c.L,falta:v?(v.falta||[]):[],troca:v?v.aviso.filter(a=>/troquei/.test(a)):[],med:v?v.med:(b0?nbr(+b0.larg,2)+' × '+nbr(+b0.comp,2):''),loja:l===l0,multi:MS.length>1};});}
 function vKits(){
   const K=kitOrd();
   return '<div class="bar"><p class="note" style="margin:0;flex:1;min-width:220px">Monte kits com qualquer produto do cadastro ou preço avulso (colchão, base, travesseiros, protetores…). O preço do kit é a soma dos preços de venda, com desconto opcional. Em <b>Organizar kits</b> você arrasta os kits para a mesma ordem da loja: a tela e o PDF seguem essa ordem.</p><button class="btn w" type="button" id="k-new">Montar novo kit</button>'+(K.length>1?'<button class="btn alt w" type="button" id="k-org">Organizar kits</button>':'')+''+(K.length?'<button class="btn alt" type="button" id="k-pdfall">PDF de todos os kits</button>':'')+'</div>'
