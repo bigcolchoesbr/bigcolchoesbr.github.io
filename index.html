@@ -567,7 +567,7 @@ body.edit .dash>.blk{outline-offset:2px}
 .ko-l{max-height:60vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px;user-select:none}.ko-r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--card,#fff)}.ko-r:last-child{border-bottom:0}.ko-r b{flex:1;font-size:14px}.ko-h{cursor:grab;font-size:20px;line-height:1;padding:6px 8px;color:var(--mu);touch-action:none;border-radius:6px}.ko-h:hover{background:var(--hl)}.ko-n{width:54px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit}.ko-drag{background:var(--hl);box-shadow:0 6px 18px rgba(0,0,0,.15);position:relative;z-index:2}
 .kit-ord{display:inline-flex;align-items:center;gap:2px;margin-right:8px;vertical-align:middle}.kob{border:1px solid var(--line);background:var(--card,#fff);border-radius:6px;width:26px;height:24px;font-size:11px;line-height:1;cursor:pointer;color:var(--ink);padding:0}.kob:disabled{opacity:.3;cursor:default}.kob:not(:disabled):hover{background:var(--hl)}.kon{font-size:12px;min-width:22px;text-align:center;color:var(--mu)}.kit-h>b{flex:1;text-align:left}
 .kit-t{overflow-x:auto;margin:0 -4px}.kit-t table{width:100%;border-collapse:collapse;font-size:13px}.kit-t th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600;text-align:left;padding:4px;border-bottom:1px solid var(--line)}.kit-t th.r,.kit-t td.r{text-align:right;white-space:nowrap}.kit-t td{padding:2px 4px;vertical-align:top}.kit-t tr.nm td{padding-top:7px}.kit-t tr.pr td{padding-bottom:7px;border-bottom:1px dashed var(--line);font-size:13px}.kit-t tr:last-child td{border-bottom:0}.kit-t td small{color:var(--mu)}.kit-t .pq{font-weight:700;color:var(--goldtx)}.kit-t tr.pr td:last-child{font-weight:700;color:var(--goldtx)}.kit-t tr.nm td{font-weight:600}.kit-n{display:block;font-size:11.5px;color:var(--mu);margin:6px 4px 0}
-.kit-p{display:grid;gap:5px}.kit-t .kz-h td{padding:9px 4px 3px;font-size:12.5px;border-top:1px solid var(--line)}.kit-t .kz:first-of-type .kz-h td{border-top:0}.kit-t .kz-h small{color:var(--mu);font-size:11px}.kit-t .kz.lj td{background:#fdf6e0}
+.kit-p{display:grid;gap:5px}.zlock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0;padding:6px 10px;border:1px dashed var(--line);border-radius:8px;font-size:12.5px;color:var(--mu);background:var(--panel2)}.zlock span{flex:1}.kit-t .kz-h td{padding:9px 4px 3px;font-size:12.5px;border-top:1px solid var(--line)}.kit-t .kz:first-of-type .kz-h td{border-top:0}.kit-t .kz-h small{color:var(--mu);font-size:11px}.kit-t .kz.lj td{background:#fdf6e0}
 .kit-t .kz-i td{font-size:12px;color:var(--mu);padding:1px 4px}.kit-t .kz-f td{font-size:11.5px;color:var(--bad);padding:1px 4px}.kit-t .kz-f.ok td{color:var(--warn)}
 .kit-t .kz-t td{font-weight:800;font-size:13.5px;padding:2px 4px 7px}.kit-t .kz-t td:first-child{font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}.kit-t .kz-t s{font-weight:500;font-size:11px;color:var(--mu)}
 .kit-t .k-tabela{color:#25508f}.kit-t .k-cartao{color:#6b3da0}.kit-t .k-avista{color:#1e7340}.kit-t thead th{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}
@@ -3151,9 +3151,19 @@ function render(){
   if(r==='vendas'&&s==='lancar'&&CAN)saleEditor($('#lanc'),novaVenda(),()=>{render();});
   if(r==='vendas'&&s==='lancar'&&!CAN)$('#lanc').innerHTML='<div class="empty">Seu acesso é somente leitura.</div>';
   applyLoja();
+  zoneLocks();
 }
+/* Cadeado nos campos que salvam direto na página (contas do mês, planilhas do Financeiro, configurações, base de cada colchão…). */
+const ZUN=new Set();
+const ZL=[{q:'#ig'},{q:'#dre-sheet'},{q:'form#mult'},{q:'form#pst'},{q:'form#psb'},{q:'form#pp'},{q:'form#pf'},{q:'form#dvc'},{i:'[data-ctf]'},{i:'[data-bpar]'},{i:'[data-drev]'},{i:'#logo-file'}];
+function zoneLocks(){const r=route(),base=r.r+'/'+(r.s||'');const seen=new Set();
+  ZL.forEach((z,zi)=>{const MM=$("#main");let C=z.q?[...MM.querySelectorAll(z.q)]:[...new Set([...MM.querySelectorAll(z.i)].map(e=>e.closest('.tw,form,.card,.sec')||e.parentNode))];
+    C.forEach((c,n)=>{if(seen.has(c))return;seen.add(c);const k=base+'|'+zi+'|'+n;if(ZUN.has(k))return;
+      const ctl=[...c.querySelectorAll('input,select,textarea,button[type=submit]')].filter(e=>!e.disabled);if(!ctl.length)return;ctl.forEach(e=>{e.disabled=true;e.dataset.zl='1';});
+      const bar=document.createElement('div');bar.className='zlock';bar.innerHTML='<span>🔒 Travado para não mudar sem querer.</span><button type="button" class="btn sm">✏️ Editar</button>';
+      c.parentNode.insertBefore(bar,c);bar.querySelector('button').onclick=()=>{ZUN.add(k);c.querySelectorAll('[data-zl]').forEach(e=>{e.disabled=false;delete e.dataset.zl;});bar.remove();};});});}
 function later(){clearTimeout(rt);rt=setTimeout(()=>{if($('#ov').classList.contains('open'))return;const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA/.test(a.tagName))return;const{r,s}=route();if(r==='vendas'&&s==='lancar')return;render();},200);}
-window.addEventListener('hashchange',()=>{$('#side').classList.remove('open');document.body.classList.remove('edit');render();window.scrollTo(0,0);});
+window.addEventListener('hashchange',()=>{ZUN.clear();$('#side').classList.remove('open');document.body.classList.remove('edit');render();window.scrollTo(0,0);});
 window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(route().r==='resumo')aposResumo();if(route().r==='financeiro')aposFin();},250);});
 
 /* ===== EVENTOS ===== */
