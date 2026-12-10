@@ -740,8 +740,19 @@ function formDlg(opt){
     $('[data-close]',d).onclick=closeDlg;
     $('#frm',d).onsubmit=async e=>{e.preventDefault();const r=await opt.onSave(readForm(e.target,opt.fields));if(r!==false)closeDlg();};
     if(opt.mount)opt.mount(d);
+    if(opt.lock)lockDlg(d);
   });
 }
+/* Cadeado: registro já salvo abre travado; só libera depois de tocar em "Editar" (evita mudar ou excluir sem querer). */
+function lockDlg(d){const ctl=[...d.querySelectorAll('input,select,textarea')].filter(e=>!e.disabled);ctl.forEach(e=>e.disabled=true);
+  const keep=b=>b.hasAttribute('data-close')||/PDF|Fechar|Cancelar|Voltar|Imprimir|WhatsApp/i.test(b.textContent);
+  const hid=[...d.querySelectorAll('button,.dh,[data-rm],[data-xdel]')].filter(b=>!keep(b)&&b.style.display!=='none');hid.forEach(b=>{b._d=b.style.display;b.style.display='none';});
+  const cl=d.querySelector('[data-close]');if(cl&&/Cancelar/.test(cl.textContent)){cl._t=cl.textContent;cl.textContent='Fechar';}
+  const foots=d.querySelectorAll('.foot'),foot=foots[foots.length-1];
+  const note=document.createElement('p');note.className='note lock-note';note.innerHTML='🔒 Travado para não mudar nada sem querer. Para alterar, toque em <b>Editar</b>.';
+  const eb=document.createElement('button');eb.type='button';eb.className='btn';eb.textContent='✏️ Editar';
+  if(foot){foot.parentNode.insertBefore(note,foot);foot.appendChild(eb);}else{d.appendChild(note);d.appendChild(eb);}
+  eb.onclick=()=>{ctl.forEach(e=>e.disabled=false);hid.forEach(b=>b.style.display=b._d||'');if(cl&&cl._t)cl.textContent=cl._t;note.remove();eb.remove();const f=ctl.find(e=>e.type!=='hidden');if(f)try{f.focus();}catch(e){}};}
 function confirmDlg(msg,ok,cls){return new Promise(res=>{openDlg('<h2>Confirmar</h2><p>'+msg+'</p><div class="foot"><button class="btn alt" data-no type="button">Cancelar</button><button class="btn '+(cls||'bad')+'" data-yes type="button">'+(ok||'Excluir')+'</button></div>',d=>{$('[data-no]',d).onclick=()=>{closeDlg();res(false)};$('[data-yes]',d).onclick=()=>{closeDlg();res(true)};});});}
 $('#ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')closeDlg();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg();});
@@ -1296,7 +1307,7 @@ function taxasDlg(id){
   const f=[{k:'pix',label:'Pix (%)',type:'number',step:'0.01'},{k:'debito',label:'Débito (%)',type:'number',step:'0.01'}];
   const vals={pix:t.pix||0,debito:t.debito||0};
   for(let i=1;i<=n;i++){f.push({k:'c'+i,label:'Crédito '+(i===1?'à vista':i+'x')+' (%)',type:'number',step:'0.01'});vals['c'+i]=(t.cred||[])[i-1]==null?'':t.cred[i-1];}
-  formDlg({title:'Taxas: '+m.nome,fields:f,values:vals,extra:'<p class="note" style="margin-top:10px">Deixe em branco as parcelas que a maquininha não oferece. A Blu Ortobom não tem taxas (todas 0).</p>',onSave:async d=>{const cred=[];for(let i=1;i<=n;i++){if(d['c'+i]!=null)cred.push(d['c'+i]);else break;}return save('maquininhas',id,Object.assign({},m,{taxas:{pix:d.pix||0,debito:d.debito||0,cred}}));}});
+  formDlg({lock:true,title:'Taxas: '+m.nome,fields:f,values:vals,extra:'<p class="note" style="margin-top:10px">Deixe em branco as parcelas que a maquininha não oferece. A Blu Ortobom não tem taxas (todas 0).</p>',onSave:async d=>{const cred=[];for(let i=1;i<=n;i++){if(d['c'+i]!=null)cred.push(d['c'+i]);else break;}return save('maquininhas',id,Object.assign({},m,{taxas:{pix:d.pix||0,debito:d.debito||0,cred}}));}});
 }
 
 /* ===== VENDA: detalhe, editor, lançamento ===== */
@@ -1452,7 +1463,7 @@ function vVendas(sub){
 function editVenda(data,cliente){
   const it=S.vendas.filter(v=>v.data===data&&v.cliente===cliente);if(!it.length)return;
   const back=()=>setTimeout(()=>vendaDetalhe(data,cliente),350);
-  openDlg('<h2>Editar venda · '+esc(tc(cliente))+'</h2><div id="se"></div>',d=>{$('#dlg').style.maxWidth='900px';saleEditor($('#se',d),vendaDe(it),()=>{closeDlg();back();});});
+  openDlg('<h2>Editar venda · '+esc(tc(cliente))+'</h2><div id="se"></div>',d=>{$('#dlg').style.maxWidth='900px';saleEditor($('#se',d),vendaDe(it),()=>{closeDlg();back();});lockDlg(d);});
 }
 
 /* ===== CADASTRO ===== */
@@ -1523,7 +1534,7 @@ function cadForm(col,id){
   const def=FORMS[col],item=id?byId(col,id):{};
   const fields=typeof def.f==='function'?def.f():def.f;
   const extra=((col==='produtos'||col==='avulsos')?'<p class="note" id="pv" style="margin-top:10px"></p>':'')+(col==='avulsos'&&id?(()=>{const h=item.hist||[];return '<p class="note">'+(h.length?'<b>Histórico do valor do Wagner:</b> '+h.map(x=>brl(x.de)+' → '+brl(x.para)+' em '+dte(x.data)).join(' · '):'Para registrar um aumento, troque o valor e a data da consulta: o preço antigo fica guardado no histórico.')+'</p>';})():'');
-  formDlg({title:(id?'Editar ':'Novo ')+def.t,fields,values:item,extra,onSave:async d=>{
+  formDlg({lock:!!id,title:(id?'Editar ':'Novo ')+def.t,fields,values:item,extra,onSave:async d=>{
     if(col==='maquininhas'&&d.split){for(const m of S.maquininhas)if(m.split&&m.id!==id)await save('maquininhas',m.id,Object.assign({},m,{split:false}));}
     if(col==='avulsos'&&id&&Number(item.custo)>0&&d.custo!=null&&Math.abs(Number(d.custo)-Number(item.custo))>0.004){const h=Array.isArray(item.hist)?item.hist.slice():[];if(!d.data||d.data===item.data)d.data=today();h.push({data:d.data,de:Number(item.custo),para:Number(d.custo),antes:item.data||''});d.hist=h.slice(-30);}
     return save(col,id||(col.slice(0,3)+uid()),Object.assign({},item,d));
@@ -2115,7 +2126,7 @@ function vSplit(){
 }
 function splitForm(id){
   const r=id?byId('split',id):{data:today(),cliente:'',venda:'',baixado:false,pedido:'',obs:''};
-  formDlg({title:id?'Editar venda Split':'Nova venda Split',fields:[{k:'data',label:'Data',type:'date',req:1},{k:'cliente',label:'Cliente',req:1},{k:'venda',label:'Valor da venda (R$)',type:'number',req:1,step:'0.01'},{k:'obs',label:'Observações',cls:'full'}],values:r,onSave:async d=>save('split',id||('s'+uid()),Object.assign({},r,{data:d.data,cliente:d.cliente.toUpperCase(),venda:d.venda,obs:d.obs}))});
+  formDlg({lock:!!id,title:id?'Editar venda Split':'Nova venda Split',fields:[{k:'data',label:'Data',type:'date',req:1},{k:'cliente',label:'Cliente',req:1},{k:'venda',label:'Valor da venda (R$)',type:'number',req:1,step:'0.01'},{k:'obs',label:'Observações',cls:'full'}],values:r,onSave:async d=>save('split',id||('s'+uid()),Object.assign({},r,{data:d.data,cliente:d.cliente.toUpperCase(),venda:d.venda,obs:d.obs}))});
 }
 function splitPos15(){
   const L=S.pedidos.filter(p=>(p.pg||{}).forma==='pos15'&&!stCancel(p.status)).map(p=>({p,o:pedPag(p)})).filter(x=>!x.o.ok||x.o.prazo>=addD(today(),-7)).sort((a,b)=>(a.o.prazo||'9')<(b.o.prazo||'9')?-1:1);
@@ -2136,7 +2147,7 @@ function splitPedForm(id){
   const PL=S.pedidos.filter(p=>!stCancel(p.status)).sort((a,b)=>{const fa=['split','pos15'].includes((a.pg||{}).forma)?0:1,fb=['split','pos15'].includes((b.pg||{}).forma)?0:1;return fa-fb||(a.data<b.data?1:-1);});
   const opts=[{v:'',l:'— escolha o pedido —'}].concat(PL.map(p=>{const o=pedPag(p);return{v:p.id,l:'Pedido '+p.numero+' · '+dte(p.data)+' · '+brl(pedTot(p))+' · '+fpCurto((p.pg||{}).forma)+(['split','pos15'].includes(o.forma)&&o.falta>0.005?' · falta '+brl(o.falta):'')};}));
   const selId=r.pedidoId||((S.pedidos.find(x=>String(x.numero).trim()===String(r.pedido||'').trim())||{}).id)||'';
-  formDlg({title:id?'Editar uso do crédito':'Usar crédito em um pedido',fields:[{k:'pedidoSel',label:'Pedido (registrado em Pedidos Ortobom)',type:'select',opts,cls:'full'},{k:'data',label:'Data em que o crédito foi usado',type:'date',req:1},{k:'pedido',label:'Número do pedido na Ortobom',req:1},{k:'valor',label:'Valor pago com o crédito (R$)',type:'number',req:1,step:'0.01',cls:'full'},{k:'obs',label:'Observações',cls:'full'}],values:Object.assign({},r,{pedidoSel:selId}),
+  formDlg({lock:!!id,title:id?'Editar uso do crédito':'Usar crédito em um pedido',fields:[{k:'pedidoSel',label:'Pedido (registrado em Pedidos Ortobom)',type:'select',opts,cls:'full'},{k:'data',label:'Data em que o crédito foi usado',type:'date',req:1},{k:'pedido',label:'Número do pedido na Ortobom',req:1},{k:'valor',label:'Valor pago com o crédito (R$)',type:'number',req:1,step:'0.01',cls:'full'},{k:'obs',label:'Observações',cls:'full'}],values:Object.assign({},r,{pedidoSel:selId}),
    extra:'<p class="note" id="sp-pv" style="margin-top:10px"></p>',
    onSave:async d=>{const v=Number(d.valor)||0;if(v<=0){toast('Informe o valor do pedido.',true);return false;}if(v>antes+0.005)toast('Atenção: o pedido ('+brl(v)+') passa do saldo disponível ('+brl(antes)+').',true);const P=d.pedidoSel?byId('pedidos',d.pedidoSel):null;if(P&&P.pg&&P.pg.forma&&!['split','pos15'].includes(P.pg.forma))toast('Atenção: o pedido '+P.numero+' está marcado como '+fpCurto(P.pg.forma)+'.',true);return save('splitped',id||('sp'+uid()),Object.assign({},r,{data:d.data,pedido:d.pedido.trim(),pedidoId:d.pedidoSel||'',valor:v,obs:d.obs}));},
    mount:d=>{const f=$('#frm',d),pv=()=>{antes=antes0+autoDe(f.elements.pedidoSel.value);const v=Number(f.elements.valor.value)||0,dep=antes-v;$('#sp-pv',d).innerHTML='Saldo disponível: <b>'+brl(antes)+'</b> · após este pedido: <b style="color:'+(dep<0?'var(--bad)':'var(--ok)')+'">'+brl(dep)+'</b>'+(dep>=0?' (fica no saldo para os próximos pedidos)':' — o pedido passa do saldo');};f.addEventListener('input',pv);f.elements.pedidoSel.addEventListener('change',()=>{const p=byId('pedidos',f.elements.pedidoSel.value);if(p){f.elements.pedido.value=p.numero;const o=pedPag(p),bxM=sum(pedBaixas(p).filter(b=>!spAuto(b)&&b.id!==id),b=>Number(b.valor)||0),fl=['split','pos15'].includes(o.forma)?o.tot-bxM:o.tot;if(!f.elements.valor.value||!id)f.elements.valor.value=Math.max(fl,0).toFixed(2);}pv();});pv();}});
@@ -2535,7 +2546,7 @@ function ctRowForm(id,grupo){
   const rep=id?[{v:'nao',l:'Não alterar valores'},{v:'mes',l:'Só em '+mn},{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'parc',l:'Em parcelas a partir de '+mn}]
              :[{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'parc',l:'Em parcelas a partir de '+mn},{v:'mes',l:'Só em '+mn+' (1 vez)'},{v:'nao',l:'Não preencher valores'}];
   const defRep=id?'nao':((grupo||c.grupo)==='fixa'?'fixa':'mes');
-  formDlg({title:id?'Editar conta':'Nova conta',fields:[{k:'nome',label:'Descrição',req:1,cls:'full'},{k:'grupo',label:'Grupo',type:'select',opts:CT_G.map(x=>({v:x[0],l:x[1]}))},{k:'venc',label:'Dia do vencimento (padrão)',type:'number',step:'1'},{k:'valor',label:'Valor de cada mês/parcela (R$)',type:'number',step:'0.01'},{k:'repetir',label:'Repetição',type:'select',opts:rep,cls:'full'},{k:'parcelas',label:'Quantas parcelas',type:'number',step:'1'},{k:'fim',label:'Último mês',type:'month'},{k:'fin',label:'Tipo no Financeiro',type:'select',cls:'full',opts:CT_FIN.map(x=>({v:x[0],l:x[1]}))},{k:'seg',label:'Pago no mês seguinte ao de referência (ex.: mensalidade paga dia 10 do mês seguinte)',type:'checkbox',cls:'full'}],
+  formDlg({lock:!!id,title:id?'Editar conta':'Nova conta',fields:[{k:'nome',label:'Descrição',req:1,cls:'full'},{k:'grupo',label:'Grupo',type:'select',opts:CT_G.map(x=>({v:x[0],l:x[1]}))},{k:'venc',label:'Dia do vencimento (padrão)',type:'number',step:'1'},{k:'valor',label:'Valor de cada mês/parcela (R$)',type:'number',step:'0.01'},{k:'repetir',label:'Repetição',type:'select',opts:rep,cls:'full'},{k:'parcelas',label:'Quantas parcelas',type:'number',step:'1'},{k:'fim',label:'Último mês',type:'month'},{k:'fin',label:'Tipo no Financeiro',type:'select',cls:'full',opts:CT_FIN.map(x=>({v:x[0],l:x[1]}))},{k:'seg',label:'Pago no mês seguinte ao de referência (ex.: mensalidade paga dia 10 do mês seguinte)',type:'checkbox',cls:'full'}],
     values:Object.assign({},c,{valor:id?(Number(ctCell(c,mes).v)||''):'',repetir:defRep,parcelas:2,seg:!!c.seg,fim:c.fim||'',fin:id?ctFin(c)==='frete'?'':ctFin(c):''}),
     mount:dl=>{const f=$('#frm',dl),r=f.elements.repetir,lp=f.elements.parcelas.closest('label'),lf=f.elements.fim.closest('label');
       const upd=()=>{lp.style.display=r.value==='parc'?'':'none';lf.style.display=r.value==='ate'?'':'none';};
@@ -2627,7 +2638,7 @@ function assistForm(id,preset){
   const v=Object.assign({data:today(),qtd:1,origem:'cliente',resolucao:'troca',tiraSaldo:true,status:'aberta',pecaNaLoja:true},a||{},{produto:p?prodLabel(p):(a?a.produto:'')},preset||{});
   if(v.bipartida==null)v.bipartida=ehBipartida(p);
   let PEC=Array.isArray(v.pecas)?v.pecas.map(x=>Object.assign({},x)):[];
-  formDlg({title:a?'Assistência · '+cliNome(a):'Nova assistência',ok:'Salvar',fields:[
+  formDlg({lock:!!id,title:a?'Assistência · '+cliNome(a):'Nova assistência',ok:'Salvar',fields:[
     {k:'origem',label:'Origem do defeito',type:'select',cls:'full',opts:ORIG.map(x=>({v:x[0],l:x[1]}))},
     {k:'data',label:'Data',type:'date',req:1},{k:'cliente',label:'Cliente (opcional)',ph:'Deixe vazio se for produto da loja'},
     {k:'produto',label:'Produto com defeito (digite para buscar)',req:1,cls:'full',list:'dl-asp',ph:'Ex.: Fit 33'},
@@ -2839,7 +2850,7 @@ function kitForm(id,dup){
       const o={nome:up(fm.elements.nome.value.trim()),itens:IT.map(x=>{const y=kitItem(x);return{t:x.t,id:x.id,qtd:Number(x.qtd)||1,nome:y.nome,med:y.med,custo:y.custo};}),desc:Number(fm.elements.desc.value)||0,obs:fm.elements.obs.value.trim()};
       if(k0&&!dup&&k0.ordem!=null)o.ordem=k0.ordem;else if(S.kits.some(x=>x.ordem!=null))o.ordem=dup&&k0&&k0.ordem!=null?Number(k0.ordem)+5:Math.max(...S.kits.map(x=>Number(x.ordem)||0))+10;
       closeDlg();if(await saveLocal('kits',id&&!dup?id:'k'+uid(),o))toast('Kit salvo.');};
-    itens();
+    itens();if(id&&!dup)lockDlg(d);
   });
   $('#dlg').style.maxWidth='820px';
 }
@@ -2876,7 +2887,7 @@ function vDiversos(){
 }
 function divForm(id){
   const r=id?byId('diversos',id):{data:F.dv.lastData||today(),desc:'',valor:'',cat:'',forma:'Dinheiro',obs:'',pago:true,fora:false};
-  formDlg({title:id?'Editar gasto':'Novo gasto',fields:[{k:'data',label:'Data',type:'date',req:1},{k:'valor',label:'Valor (R$)',type:'number',req:1,step:'0.01'},{k:'desc',label:'Descrição',req:1,cls:'full'},{k:'cat',label:'Categoria',list:'dl-dvc2'},{k:'forma',label:'Forma de pagamento',type:'select',opts:DV_FORMAS.map(x=>({v:x,l:x}))},{k:'obs',label:'Detalhes',cls:'full'},{k:'pago',label:'Já está pago',type:'checkbox',cls:'full'},{k:'fora',label:'Não entra em Contas a pagar (ex.: paguei do meu bolso)',type:'checkbox',cls:'full'}],values:Object.assign({},r,{pago:r.pago!==false}),
+  formDlg({lock:!!id,title:id?'Editar gasto':'Novo gasto',fields:[{k:'data',label:'Data',type:'date',req:1},{k:'valor',label:'Valor (R$)',type:'number',req:1,step:'0.01'},{k:'desc',label:'Descrição',req:1,cls:'full'},{k:'cat',label:'Categoria',list:'dl-dvc2'},{k:'forma',label:'Forma de pagamento',type:'select',opts:DV_FORMAS.map(x=>({v:x,l:x}))},{k:'obs',label:'Detalhes',cls:'full'},{k:'pago',label:'Já está pago',type:'checkbox',cls:'full'},{k:'fora',label:'Não entra em Contas a pagar (ex.: paguei do meu bolso)',type:'checkbox',cls:'full'}],values:Object.assign({},r,{pago:r.pago!==false}),
    extra:'<datalist id="dl-dvc2">'+[...new Set(S.diversos.map(x=>x.cat).filter(Boolean).concat(DV_CATS))].map(x=>'<option value="'+esc(x)+'"></option>').join('')+'</datalist>',
    onSave:async d=>{if(!(d.valor>0)){toast('Informe o valor.',true);return false;}return saveLocal('diversos',id||('dv'+uid()),Object.assign({},r,{data:d.data,desc:up(d.desc),valor:d.valor,cat:d.cat||'',forma:d.forma,obs:d.obs||'',pago:!!d.pago,fora:!!d.fora}));}});
 }
@@ -2999,7 +3010,7 @@ function dreComp(o,tail){
 }
 function dreExtraForm(id,i){
   const dd=dreDoc(id),x=i!=null?dd.extras[i]:{nome:'',valor:'',tipo:'desp',obs:'',usar:true};if(!x)return;
-  formDlg({title:i!=null?'Editar item do meu DRE':'Item só no meu DRE',fields:[{k:'nome',label:'Descrição',req:1,cls:'full',ph:'Ex.: Salário do funcionário'},{k:'valor',label:'Valor (R$)',type:'number',req:1,step:'0.01'},{k:'tipo',label:'Tipo',type:'select',opts:[{v:'desp',l:'Custo / despesa (diminui o lucro)'},{v:'rec',l:'Receita extra (aumenta o lucro)'}]},{k:'obs',label:'Observação',cls:'full'}],values:x,
+  formDlg({lock:i!=null,title:i!=null?'Editar item do meu DRE':'Item só no meu DRE',fields:[{k:'nome',label:'Descrição',req:1,cls:'full',ph:'Ex.: Salário do funcionário'},{k:'valor',label:'Valor (R$)',type:'number',req:1,step:'0.01'},{k:'tipo',label:'Tipo',type:'select',opts:[{v:'desp',l:'Custo / despesa (diminui o lucro)'},{v:'rec',l:'Receita extra (aumenta o lucro)'}]},{k:'obs',label:'Observação',cls:'full'}],values:x,
    extra:'<p class="note" style="margin-top:10px">Entra só no seu DRE deste mês: não mexe em Contas a pagar nem no caixa. Serve para testar cenários, como incluir ou não o salário de um funcionário.</p>'+(i!=null?'<button class="btn bad sm w" type="button" data-xdel>Excluir este item</button>':''),
    mount:d=>{const b=$('[data-xdel]',d);if(b)b.onclick=async()=>{dd.extras=dd.extras.filter((_,j)=>j!==i);closeDlg();await saveLocal('dre',id,dd);};},
    onSave:async v=>{const n={nome:up(v.nome),valor:Number(v.valor)||0,tipo:v.tipo,obs:v.obs||'',usar:x.usar!==false};if(i!=null)dd.extras[i]=n;else dd.extras.push(n);dd.on=true;return saveLocal('dre',id,dd);}});
