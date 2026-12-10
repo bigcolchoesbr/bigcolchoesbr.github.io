@@ -3155,11 +3155,11 @@ function render(){
 }
 /* Cadeado nos campos que salvam direto na página (contas do mês, planilhas do Financeiro, configurações, base de cada colchão…). */
 const ZUN=new Set();
-const ZL=[{q:'#ig'},{q:'#dre-sheet'},{q:'form#mult'},{q:'form#pst'},{q:'form#psb'},{q:'form#pp'},{q:'form#pf'},{q:'form#dvc'},{i:'[data-ctf]'},{i:'[data-bpar]'},{i:'[data-drev]'},{i:'#logo-file'}];
+const ZL=[{q:'#ig'},{q:'#dre-sheet'},{q:'form#mult'},{q:'form#pst'},{q:'form#psb'},{q:'form#pp'},{q:'form#pf'},{q:'form#dvc'},{i:'[data-ctf]'},{i:'[data-bpar]'},{i:'[data-drev]'},{i:'#logo-file',b:1}];
 function zoneLocks(){const r=route(),base=r.r+'/'+(r.s||'');const seen=new Set();
   ZL.forEach((z,zi)=>{const MM=$("#main");let C=z.q?[...MM.querySelectorAll(z.q)]:[...new Set([...MM.querySelectorAll(z.i)].map(e=>e.closest('.tw,form,.card,.sec')||e.parentNode))];
     C.forEach((c,n)=>{if(seen.has(c))return;seen.add(c);const k=base+'|'+zi+'|'+n;if(ZUN.has(k))return;
-      const ctl=[...c.querySelectorAll('input,select,textarea,button[type=submit]')].filter(e=>!e.disabled);if(!ctl.length)return;ctl.forEach(e=>{e.disabled=true;e.dataset.zl='1';});
+      const ctl=[...c.querySelectorAll(z.b?'input,select,textarea,button':'input,select,textarea,button[type=submit]')].filter(e=>!e.disabled);if(!ctl.length)return;ctl.forEach(e=>{e.disabled=true;e.dataset.zl='1';});
       const bar=document.createElement('div');bar.className='zlock';bar.innerHTML='<span>🔒 Travado para não mudar sem querer.</span><button type="button" class="btn sm">✏️ Editar</button>';
       c.parentNode.insertBefore(bar,c);bar.querySelector('button').onclick=()=>{ZUN.add(k);c.querySelectorAll('[data-zl]').forEach(e=>{e.disabled=false;delete e.dataset.zl;});bar.remove();};});});}
 function later(){clearTimeout(rt);rt=setTimeout(()=>{if($('#ov').classList.contains('open'))return;const a=document.activeElement;if(a&&a.closest&&a.closest('#main')&&/INPUT|TEXTAREA/.test(a.tagName))return;const{r,s}=route();if(r==='vendas'&&s==='lancar')return;render();},200);}
