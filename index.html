@@ -567,7 +567,7 @@ body.edit .dash>.blk{outline-offset:2px}
 .ko-l{max-height:60vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px;user-select:none}.ko-r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--card,#fff)}.ko-r:last-child{border-bottom:0}.ko-r b{flex:1;font-size:14px}.ko-h{cursor:grab;font-size:20px;line-height:1;padding:6px 8px;color:var(--mu);touch-action:none;border-radius:6px}.ko-h:hover{background:var(--hl)}.ko-n{width:54px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit}.ko-drag{background:var(--hl);box-shadow:0 6px 18px rgba(0,0,0,.15);position:relative;z-index:2}
 .kit-ord{display:inline-flex;align-items:center;gap:2px;margin-right:8px;vertical-align:middle}.kob{border:1px solid var(--line);background:var(--card,#fff);border-radius:6px;width:26px;height:24px;font-size:11px;line-height:1;cursor:pointer;color:var(--ink);padding:0}.kob:disabled{opacity:.3;cursor:default}.kob:not(:disabled):hover{background:var(--hl)}.kon{font-size:12px;min-width:22px;text-align:center;color:var(--mu)}.kit-h>b{flex:1;text-align:left}
 .kit-t{overflow-x:auto;margin:0 -4px}.kit-t table{width:100%;border-collapse:collapse;font-size:13px}.kit-t th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600;text-align:left;padding:4px;border-bottom:1px solid var(--line)}.kit-t th.r,.kit-t td.r{text-align:right;white-space:nowrap}.kit-t td{padding:2px 4px;vertical-align:top}.kit-t tr.nm td{padding-top:7px}.kit-t tr.pr td{padding-bottom:7px;border-bottom:1px dashed var(--line);font-size:13px}.kit-t tr:last-child td{border-bottom:0}.kit-t td small{color:var(--mu)}.kit-t .pq{font-weight:700;color:var(--goldtx)}.kit-t tr.pr td:last-child{font-weight:700;color:var(--goldtx)}.kit-t tr.nm td{font-weight:600}.kit-n{display:block;font-size:11.5px;color:var(--mu);margin:6px 4px 0}
-.kit-p{display:grid;gap:5px}.zlock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0;padding:6px 10px;border:1px dashed var(--line);border-radius:8px;font-size:12.5px;color:var(--mu);background:var(--panel2)}.zlock span{flex:1}.kit-t .kz-h td{padding:9px 4px 3px;font-size:12.5px;border-top:1px solid var(--line)}.kit-t .kz:first-of-type .kz-h td{border-top:0}.kit-t .kz-h small{color:var(--mu);font-size:11px}.kit-t .kz.lj td{background:#fdf6e0}
+.kit-p{display:grid;gap:5px}.projb{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin:10px 0 14px;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel2)}.projb .ey{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);font-weight:700}.projb b{font-size:24px}.projb small{display:block;color:var(--mu);font-size:12px}.projb small b{font-size:12px}.projb .pjr{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--mu)}.projb .pjr b{font-size:13.5px;color:var(--tx);margin-left:4px}.zlock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0;padding:6px 10px;border:1px dashed var(--line);border-radius:8px;font-size:12.5px;color:var(--mu);background:var(--panel2)}.zlock span{flex:1}.kit-t .kz-h td{padding:9px 4px 3px;font-size:12.5px;border-top:1px solid var(--line)}.kit-t .kz:first-of-type .kz-h td{border-top:0}.kit-t .kz-h small{color:var(--mu);font-size:11px}.kit-t .kz.lj td{background:#fdf6e0}
 .kit-t .kz-i td{font-size:12px;color:var(--mu);padding:1px 4px}.kit-t .kz-f td{font-size:11.5px;color:var(--bad);padding:1px 4px}.kit-t .kz-f.ok td{color:var(--warn)}
 .kit-t .kz-t td{font-weight:800;font-size:13.5px;padding:2px 4px 7px}.kit-t .kz-t td:first-child{font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}.kit-t .kz-t s{font-weight:500;font-size:11px;color:var(--mu)}
 .kit-t .k-tabela{color:#25508f}.kit-t .k-cartao{color:#6b3da0}.kit-t .k-avista{color:#1e7340}.kit-t thead th{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}
@@ -863,6 +863,28 @@ function resPrev(){
   const m=Number(R.mes),pa=m===1?String(Number(R.ano)-1):R.ano,pm=mm2(m===1?12:m-1);
   return{V:resFiltro(pa,pm),lab:MESES[Number(pm)-1].toLowerCase()+(pa!==R.ano?' de '+pa:'')};
 }
+/* Projeção do mês: loja abre de segunda a sábado; não abre domingo nem feriado. */
+function pascoa(a){const b=a%19,c=Math.floor(a/100),d=a%100,e=Math.floor(c/4),f=c%4,g=Math.floor((c+8)/25),h=Math.floor((c-g+1)/3),i=(19*b+c-e-h+15)%30,k=Math.floor(d/4),l=d%4,m=(32+2*f+2*k-i-l)%7,n=Math.floor((b+11*i+22*m)/451),mes=Math.floor((i+m-7*n+114)/31),dia=((i+m-7*n+114)%31)+1;return new Date(a,mes-1,dia);}
+function feriados(a){const f=new Set(['01-01','04-21','05-01','07-02','09-07','10-12','11-02','11-15','11-20','12-25'].map(x=>a+'-'+x)),P=pascoa(a),dd=n=>{const x=new Date(P);x.setDate(x.getDate()+n);return a+'-'+mm2(x.getMonth()+1)+'-'+mm2(x.getDate());};
+  [-48,-47,-2,60].forEach(n=>f.add(dd(n)));((cfg().feriados)||[]).forEach(x=>{if(/^\d{2}-\d{2}$/.test(x))f.add(a+'-'+x);else if(/^\d{4}-\d{2}-\d{2}$/.test(x))f.add(x);});return f;}
+function diasUteis(a,m){const F=feriados(a),n=new Date(a,m,0).getDate(),L=[];for(let d=1;d<=n;d++){const dt=new Date(a,m-1,d),k=a+'-'+mm2(m)+'-'+mm2(d);if(dt.getDay()!==0&&!F.has(k))L.push(k);}return L;}
+function projMes(){const t=today(),a=Number(t.slice(0,4)),m=Number(t.slice(5,7)),ym=t.slice(0,7),U=diasUteis(a,m),man=Number(((cfg().diasMes)||{})[ym])||0,tot=man||U.length,pass=Math.min(U.filter(k=>k<=t).length,tot),falta=Math.max(0,tot-pass);
+  const V=S.vendas.filter(v=>String(v.data||'').startsWith(ym)),st=resStats(V),med=pass?st.fat/pass:0,proj=pass?med*tot:0,mp=pass?st.marg/pass*tot:0;
+  return{a,m,ym,U,tot,man,pass,falta,fat:st.fat,med,proj,mp,hoje:U.includes(t)};}
+function projBox(){const P=projMes();if(!P.pass)return '';
+  return '<div class="projb"><div><span class="ey">Projeção de '+MESES[P.m-1]+' (se continuar nesse ritmo)</span><b>'+brl(P.proj)+'</b><small>lucro previsto após custos: <b>'+brl(P.mp)+'</b></small></div>'
+   +'<div class="pjr"><span>Vendido até hoje <b>'+brl(P.fat)+'</b></span><span>Média por dia de loja aberta <b>'+brl(P.med)+'</b></span><span>Dias de loja aberta <b>'+P.pass+' de '+P.tot+'</b> · faltam '+P.falta+(P.man?' <small style="display:inline">(você ajustou)</small>':'')+'</span><button type="button" class="btn alt sm" data-projdias="1">Ajustar dias e feriados</button></div></div>';}
+function projDiasDlg(){const P=projMes(),c=cfg(),F2=feriados(P.a),noMes=[...F2].filter(k=>k.startsWith(P.ym)).sort().map(k=>k.slice(8,10)+'/'+k.slice(5,7));
+  const ext=((c.feriados)||[]).map(x=>/^\d{2}-\d{2}$/.test(x)?x.slice(3,5)+'/'+x.slice(0,2):x.slice(8,10)+'/'+x.slice(5,7)+'/'+x.slice(0,4)).join(', ');
+  openDlg('<h2>Dias de loja aberta · '+MESES[P.m-1]+' de '+P.a+'</h2><p class="note">O sistema conta de <b>segunda a sábado</b> e tira domingos e feriados. Pela conta dele, a loja abre <b>'+P.U.length+' dias</b> neste mês.'+(noMes.length?' Feriados que ele tirou: <b>'+noMes.join(', ')+'</b>.':' Nenhum feriado neste mês.')+'</p>'
+   +'<div class="formgrid"><label class="f">Dias que a loja vai abrir em '+MESES[P.m-1]+'<input id="pj-n" type="number" min="1" max="31" step="1" value="'+(P.man||'')+'" placeholder="automático: '+P.U.length+'"><small class="note">Deixe em branco para o sistema contar sozinho.</small></label>'
+   +'<label class="f full">Feriados da cidade e do estado (dia/mês, separados por vírgula)<input id="pj-f" value="'+esc(ext)+'" placeholder="ex.: 20/01, 29/06"><small class="note">Já contados sozinhos: feriados nacionais, 2 de Julho, Carnaval, Sexta-feira Santa e Corpus Christi. Use dia/mês/ano para um feriado de um ano só.</small></label></div>'
+   +'<div class="foot"><button type="button" class="btn alt" data-close>Cancelar</button><button type="button" class="btn" id="pj-ok">Salvar</button></div>',d=>{
+    $('[data-close]',d).onclick=closeDlg;
+    $('#pj-ok',d).onclick=async()=>{const n=Math.round(Number($('#pj-n',d).value)||0),dm=Object.assign({},c.diasMes||{});if(n>0)dm[P.ym]=n;else delete dm[P.ym];
+      const fl=$('#pj-f',d).value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean).map(x=>{const q=x.split('/').map(y=>y.padStart(2,'0'));return q.length===3?(q[2].length===2?'20'+q[2]:q[2])+'-'+q[1]+'-'+q[0]:q.length===2?q[1]+'-'+q[0]:'';}).filter(x=>/^(\d{4}-)?\d{2}-\d{2}$/.test(x));
+      if(await save('cfg','params',Object.assign({},cfg(),{diasMes:dm,feriados:fl}))){toast('Dias da projeção salvos.');closeDlg();render();}};
+    lockDlg(d);});}
 function resStats(V){const fat=sum(V,v=>Number(v.total)||0),marg=sum(V,v=>calc(v).margem),ped=new Set(V.map(v=>(v.vid||'')+'|'+v.data+'|'+v.cliente)).size,qtd=sum(V,v=>Number(v.qtd)||1);return{fat,marg,ped,qtd,tk:ped?fat/ped:0,pm:fat?marg/fat:0};}
 function delta(a,b,lab){
   if(b==null)return '';
@@ -919,7 +941,7 @@ function vResumo(){
   B.kpis='<div class="hero"><div class="hl"><span class="ey">Faturamento · '+esc(lab)+'</span><b class="big">'+brl(st.fat)+'</b>'+dl('fat')+'</div><div class="hr">'
       +mini('Lucro após custos','<em class="'+(st.marg<0?'neg':'')+'">'+brl(st.marg)+'</em>','margem de <b>'+pct(st.pm)+'</b>',dl('marg'))
       +mini('Pedidos',nbr(st.ped,0),nbr(st.qtd,0)+' itens vendidos',dl('ped'))
-      +mini('Ticket médio',brl(st.tk),'por pedido',dl('tk'))+'</div></div>';
+      +mini('Ticket médio',brl(st.tk),'por pedido',dl('tk'))+'</div></div>'+((R.mes==='todos'||((R.ano&&R.ano!=='todos'?R.ano:today().slice(0,4))+'-'+R.mes)===today().slice(0,7))?projBox():'');
   B.dia='<div class="sec">'+wHd(R.mes==='todos'?'Vendas por mês':'Vendas por dia',esc(lab),'<div class="ds" id="d-stats"></div>')+'<div class="chart" id="c-dia"></div></div>';
   const al=(go,cls,ic,t,v,s)=>'<a class="al '+cls+'" data-go="'+go+'"><div class="ic">'+ic+'</div><div><span>'+t+'</span><b>'+v+'</b><small>'+s+'</small></div></a>';
   B.alr='<div class="alr">'
@@ -1458,7 +1480,7 @@ function vLancar(){
   return '<p class="lead">Escolha os produtos (aparece o nome e a medida), as formas de pagamento e a parcela. O custo é preenchido sozinho, a taxa da maquininha é calculada pela forma de pagamento, e o estoque baixa ao salvar. Vendas na Blu Ortobom não têm taxa e entram na aba Split Ortobom.</p><div class="box w" id="lanc"></div>';
 }
 function vVendas(sub){
-  return '<h1>Vendas</h1><div class="sub"><a data-go="vendas" class="'+(sub!=='lancar'?'on':'')+'">Planilha de vendas</a><a data-go="vendas-lancar" class="'+(sub==='lancar'?'on':'')+'">Lançar venda</a></div>'+(sub==='lancar'?vLancar():vPlanilha());
+  return '<h1>Vendas</h1><div class="sub"><a data-go="vendas" class="'+(sub!=='lancar'?'on':'')+'">Planilha de vendas</a><a data-go="vendas-lancar" class="'+(sub==='lancar'?'on':'')+'">Lançar venda</a></div>'+projBox()+(sub==='lancar'?vLancar():vPlanilha());
 }
 function editVenda(data,cliente){
   const it=S.vendas.filter(v=>v.data===data&&v.cliente===cliente);if(!it.length)return;
@@ -3199,6 +3221,7 @@ M.addEventListener('click',async e=>{
   if(t.id==='k-pdfall'){kitPdf(kitOrd().map(k=>k.id));return;}
   if(t.id==='k-org'){kitOrganizar();return;}
   if(D.kmv){const b=t.closest('[data-kmv]');if(b)b.disabled=true;kitMover(D.kid,D.kmv);return;}
+  if(D.projdias){projDiasDlg();return;}
   if(D.kmed){const [kid,l]=D.kmed.split('|');F.kmed=F.kmed||{};F.kmed[kid]=Number(l);render();return;}
   if(D.kpdf){kitPdf([D.kpdf]);return;}
   if(D.kedit){kitForm(D.kedit);return;}
