@@ -941,7 +941,7 @@ function vResumo(){
   B.kpis='<div class="hero"><div class="hl"><span class="ey">Faturamento · '+esc(lab)+'</span><b class="big">'+brl(st.fat)+'</b>'+dl('fat')+'</div><div class="hr">'
       +mini('Lucro após custos','<em class="'+(st.marg<0?'neg':'')+'">'+brl(st.marg)+'</em>','margem de <b>'+pct(st.pm)+'</b>',dl('marg'))
       +mini('Pedidos',nbr(st.ped,0),nbr(st.qtd,0)+' itens vendidos',dl('ped'))
-      +mini('Ticket médio',brl(st.tk),'por pedido',dl('tk'))+'</div></div>'+((R.mes==='todos'||((R.ano&&R.ano!=='todos'?R.ano:today().slice(0,4))+'-'+R.mes)===today().slice(0,7))?projBox():'');
+      +mini('Ticket médio',brl(st.tk),'por pedido',dl('tk'))+(((R.mes==='todos'||((R.ano&&R.ano!=='todos'?R.ano:today().slice(0,4))+'-'+R.mes)===today().slice(0,7)))?(()=>{const P=projMes();return P.pass?mini('Projeção do mês',brl(P.proj),P.pass+' de '+P.tot+' dias · <a data-projdias="1" style="cursor:pointer;text-decoration:underline">ajustar</a>'):'';})():'')+'</div></div>';
   B.dia='<div class="sec">'+wHd(R.mes==='todos'?'Vendas por mês':'Vendas por dia',esc(lab),'<div class="ds" id="d-stats"></div>')+'<div class="chart" id="c-dia"></div></div>';
   const al=(go,cls,ic,t,v,s)=>'<a class="al '+cls+'" data-go="'+go+'"><div class="ic">'+ic+'</div><div><span>'+t+'</span><b>'+v+'</b><small>'+s+'</small></div></a>';
   B.alr='<div class="alr">'
@@ -1480,7 +1480,7 @@ function vLancar(){
   return '<p class="lead">Escolha os produtos (aparece o nome e a medida), as formas de pagamento e a parcela. O custo é preenchido sozinho, a taxa da maquininha é calculada pela forma de pagamento, e o estoque baixa ao salvar. Vendas na Blu Ortobom não têm taxa e entram na aba Split Ortobom.</p><div class="box w" id="lanc"></div>';
 }
 function vVendas(sub){
-  return '<h1>Vendas</h1><div class="sub"><a data-go="vendas" class="'+(sub!=='lancar'?'on':'')+'">Planilha de vendas</a><a data-go="vendas-lancar" class="'+(sub==='lancar'?'on':'')+'">Lançar venda</a></div>'+projBox()+(sub==='lancar'?vLancar():vPlanilha());
+  return '<h1>Vendas</h1><div class="sub"><a data-go="vendas" class="'+(sub!=='lancar'?'on':'')+'">Planilha de vendas</a><a data-go="vendas-lancar" class="'+(sub==='lancar'?'on':'')+'">Lançar venda</a></div>'+(sub==='lancar'?vLancar():vPlanilha());
 }
 function editVenda(data,cliente){
   const it=S.vendas.filter(v=>v.data===data&&v.cliente===cliente);if(!it.length)return;
