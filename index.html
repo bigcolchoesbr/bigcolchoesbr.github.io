@@ -232,7 +232,7 @@ body.ro .w{display:none!important}
 .hero .hl{padding:22px 24px;background:radial-gradient(120% 140% at 0% 0%,var(--ink2) 0%,var(--ink) 70%);display:flex;flex-direction:column;justify-content:center;gap:6px;border-right:1px solid color-mix(in srgb,var(--gold1) 18%,transparent)}
 .hero .ey{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold1)}
 .hero .big{font-family:var(--fd);font-weight:700;font-size:40px;line-height:1.05;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.hero .hr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.hero .hr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}@media (min-width:901px){.hero.h4{grid-template-columns:minmax(0,1.05fr) minmax(0,2.3fr)}.hero.h4 .big{font-size:32px;white-space:nowrap}.hero.h4 .hl{padding:18px 20px}.hero .hr.h4{grid-template-columns:repeat(4,minmax(0,1fr))}.hero .hr.h4 .hm{padding:18px 14px}.hero .hr.h4 .hm>b{font-size:21px}.hero .hr.h4 .hm small{font-size:11.5px}}
 .hero .hm{padding:20px 20px;display:flex;flex-direction:column;gap:3px;border-right:1px solid color-mix(in srgb,var(--gold1) 12%,transparent);min-width:0}
 .hero .hm:last-child{border-right:0}
 .hero .hm>.lb{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--sand)}
@@ -938,10 +938,11 @@ function vResumo(){
   const pedAb=S.pedidos.filter(p=>!stEntregue(p.status)&&!stCancel(p.status)).sort((a,b)=>a.data<b.data?1:-1);
   const nowD=new Date(),cAno=R.ano!=='todos'&&R.mes!=='todos'?R.ano:String(nowD.getFullYear()),cMes=R.ano!=='todos'&&R.mes!=='todos'?R.mes:mm2(nowD.getMonth()+1);
   const B={};
-  B.kpis='<div class="hero"><div class="hl"><span class="ey">Faturamento · '+esc(lab)+'</span><b class="big">'+brl(st.fat)+'</b>'+dl('fat')+'</div><div class="hr">'
+  const pjOn=(R.mes==='todos'||((R.ano&&R.ano!=='todos'?R.ano:today().slice(0,4))+'-'+R.mes)===today().slice(0,7))&&projMes().pass>0;
+  B.kpis='<div class="hero'+(pjOn?' h4':'')+'"><div class="hl"><span class="ey">Faturamento · '+esc(lab)+'</span><b class="big">'+brl(st.fat)+'</b>'+dl('fat')+'</div><div class="hr'+(pjOn?' h4':'')+'">'
       +mini('Lucro após custos','<em class="'+(st.marg<0?'neg':'')+'">'+brl(st.marg)+'</em>','margem de <b>'+pct(st.pm)+'</b>',dl('marg'))
       +mini('Pedidos',nbr(st.ped,0),nbr(st.qtd,0)+' itens vendidos',dl('ped'))
-      +mini('Ticket médio',brl(st.tk),'por pedido',dl('tk'))+(((R.mes==='todos'||((R.ano&&R.ano!=='todos'?R.ano:today().slice(0,4))+'-'+R.mes)===today().slice(0,7)))?(()=>{const P=projMes();return P.pass?mini('Projeção do mês',brl(P.proj),P.pass+' de '+P.tot+' dias · <a data-projdias="1" style="cursor:pointer;text-decoration:underline">ajustar</a>'):'';})():'')+'</div></div>';
+      +mini('Ticket médio',brl(st.tk),'por pedido',dl('tk'))+(((R.mes==='todos'||((R.ano&&R.ano!=='todos'?R.ano:today().slice(0,4))+'-'+R.mes)===today().slice(0,7)))?(()=>{const P=projMes();return P.pass?mini('Projeção','R$ '+nbr(P.proj,0),P.pass+' de '+P.tot+' dias · <a data-projdias="1" style="cursor:pointer;text-decoration:underline">ajustar</a>'):'';})():'')+'</div></div>';
   B.dia='<div class="sec">'+wHd(R.mes==='todos'?'Vendas por mês':'Vendas por dia',esc(lab),'<div class="ds" id="d-stats"></div>')+'<div class="chart" id="c-dia"></div></div>';
   const al=(go,cls,ic,t,v,s)=>'<a class="al '+cls+'" data-go="'+go+'"><div class="ic">'+ic+'</div><div><span>'+t+'</span><b>'+v+'</b><small>'+s+'</small></div></a>';
   B.alr='<div class="alr">'
