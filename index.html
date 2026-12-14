@@ -756,6 +756,15 @@ function lockDlg(d){const ctl=[...d.querySelectorAll('input,select,textarea')].f
 function confirmDlg(msg,ok,cls){return new Promise(res=>{openDlg('<h2>Confirmar</h2><p>'+msg+'</p><div class="foot"><button class="btn alt" data-no type="button">Cancelar</button><button class="btn '+(cls||'bad')+'" data-yes type="button">'+(ok||'Excluir')+'</button></div>',d=>{$('[data-no]',d).onclick=()=>{closeDlg();res(false)};$('[data-yes]',d).onclick=()=>{closeDlg();res(true)};});});}
 $('#ov').addEventListener('mousedown',e=>{if(e.target.id==='ov')closeDlg();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg();});
+/* Clientes já atendidos: qualquer campo de cliente sugere os nomes das vendas e assistências (com o último produto e a data). */
+function cliSug(){const M2=new Map();S.vendas.forEach(v=>{const c=up(String(v.cliente||'').trim());if(!c)return;const o=M2.get(c);if(!o||String(v.data)>o.data)M2.set(c,{data:String(v.data||''),prod:v.produto||''});});
+  (S.assist||[]).forEach(a=>{const c=up(String(a.cliente||'').trim());if(c&&!M2.has(c))M2.set(c,{data:String(a.data||''),prod:a.produto||''});});
+  return [...M2.entries()].sort((a,b)=>a[0].localeCompare(b[0]));}
+document.addEventListener('focusin',e=>{const el=e.target;if(!(el instanceof HTMLInputElement)||el.getAttribute('list')||el.dataset.dlx)return;
+  if(!(el.name==='cliente'||el.dataset.f==='cliente'||/(^|-)cli(ente)?$/.test(el.id||'')))return;
+  let dl=document.getElementById('dl-cli');if(!dl){dl=document.createElement('datalist');dl.id='dl-cli';document.body.appendChild(dl);}
+  dl.innerHTML=cliSug().map(([c,o])=>'<option value="'+esc(c)+'" label="'+esc(tc(o.prod)+(o.data?' · '+dte(o.data):''))+'"></option>').join('');
+  el.setAttribute('list','dl-cli');},true);
 /* Busca de produtos sem depender de acento/ç: troca a lista nativa (datalist) por uma lista própria. "camurca" acha "CAMURÇA", "bau" acha "BAÚ". */
 (function(){
   let box=null,inp=null,items=[],hi=-1;
@@ -1471,7 +1480,8 @@ function vendaDetalhe(data,cliente){
    +'<h3>Produtos</h3>'+tbl([{h:'Produto',f:r=>{const md=medV(r);return esc(up(r.produto))+(r.brinde?' <span class="bd brd">🎁 Brinde</span>':'')+(md?'<br><small style="color:var(--mu)">'+esc(md)+'</small>':'');}},{h:'Qtd',r:1,f:r=>nbr(r.qtd,0)},{h:'Preço unit.',r:1,f:r=>r.brinde?'<small style="color:var(--mu)">brinde</small>':brl((Number(r.total)||0)/(Number(r.qtd)||1))},{h:'Situação',f:r=>r.sit?dot(sitNome(r.sit),r.sit==='estoque'?'ok':'warn'):'—'},{h:'Total',r:1,f:r=>brl(r.total)},{h:'Custo',r:1,f:r=>brl(calc(r).custoT)},{h:'Lucro',r:1,f:r=>brl(calc(r).margem)}],it)
    +'<h3 style="margin-top:14px">Pagamento</h3>'+tbl([{h:'Forma',f:r=>esc(r.forma?pagLabel(r):(r.legacy?'':'')+pagLabel(Object.assign({forma:'credito'},r)))},{h:'Valor',r:1,f:r=>brl(r.valor)},{h:'Taxa',r:1,f:r=>r.forma?nbr(r.taxaPct!=null?r.taxaPct:taxaPct(r))+'%':'—'}],pg.map((p,i)=>Object.assign({id:String(i)},p)))
    +'<p class="note" style="margin-top:12px">'+(it.find(v=>v.obs)?'<b>Observações:</b> '+esc(it.find(v=>v.obs).obs):'')+'</p>'
-   +'<div class="foot"><button class="btn bad w" type="button" data-xall style="margin-right:auto">Excluir venda completa</button><button class="btn alt w" type="button" data-edit>Editar venda</button><button class="btn" type="button" data-close>Fechar</button></div>',d=>{
+   +'<div class="foot"><button class="btn bad w" type="button" data-xall style="margin-right:auto">Excluir venda completa</button><button class="btn alt" type="button" data-asnew>Abrir assistência</button><button class="btn alt w" type="button" data-edit>Editar venda</button><button class="btn" type="button" data-close>Fechar</button></div>',d=>{
+    $('[data-asnew]',d).onclick=()=>{const m=it.find(x=>{const pp=byId('produtos',x.produtoId);return pp&&cbTipo(pp)==='colchao';})||it[0],pp=byId('produtos',m.produtoId);closeDlg();setTimeout(()=>assistForm(null,{cliente:cliente,produto:pp?prodLabel(pp):m.produto,vendaId:m.vid||m.id,origem:'cliente'}),250);};
     $('[data-close]',d).onclick=closeDlg;
     $('[data-edit]',d).onclick=()=>editVenda(data,cliente);
     $('[data-xall]',d).onclick=async()=>{if(await confirmDlg('Excluir a venda completa de <b>'+esc(tc(cliente))+'</b> em '+dte(data)+' ('+it.length+' produto(s))? O estoque baixado será devolvido. Esta ação não pode ser desfeita.')){await excluirVenda(it);toast('Venda excluída.');}else back();};
@@ -2661,6 +2671,7 @@ function assistForm(id,preset){
   const v=Object.assign({data:today(),qtd:1,origem:'cliente',resolucao:'troca',tiraSaldo:true,status:'aberta',pecaNaLoja:true},a||{},{produto:p?prodLabel(p):(a?a.produto:'')},preset||{});
   if(v.bipartida==null)v.bipartida=ehBipartida(p);
   let PEC=Array.isArray(v.pecas)?v.pecas.map(x=>Object.assign({},x)):[];
+  let VID=v.vendaId||'';
   formDlg({lock:!!id,title:a?'Assistência · '+cliNome(a):'Nova assistência',ok:'Salvar',fields:[
     {k:'origem',label:'Origem do defeito',type:'select',cls:'full',opts:ORIG.map(x=>({v:x[0],l:x[1]}))},
     {k:'data',label:'Data',type:'date',req:1},{k:'cliente',label:'Cliente (opcional)',ph:'Deixe vazio se for produto da loja'},
@@ -2675,11 +2686,17 @@ function assistForm(id,preset){
     {k:'carga',label:'Carga (número ou descrição)'},{k:'pedido',label:'Nº do pedido Ortobom (opcional)'},
     {k:'pecaNaLoja',label:'A peça com defeito está aqui na loja (separada, não pode vender)',type:'checkbox',cls:'full'},
     {k:'obs',label:'Observações',cls:'full'}],values:v,
-   extra:'<div id="as-pc" style="margin-top:14px"></div><datalist id="dl-asp">'+S.produtos.slice().sort(prodSort).map(x=>'<option value="'+esc(prodLabel(x))+'"></option>').join('')+'</datalist>'
+   extra:'<div id="as-cv"></div><div id="as-pc" style="margin-top:14px"></div><datalist id="dl-asp">'+S.produtos.slice().sort(prodSort).map(x=>'<option value="'+esc(prodLabel(x))+'"></option>').join('')+'</datalist>'
     +'<p class="note" style="margin-top:10px"><b>Como o estoque fica:</b> produto da loja que chegou com defeito sai do saldo de venda ao salvar (se marcado) e volta quando a reposição chegar. Se você trocou na hora para um cliente, sai 1 peça boa do saldo de venda ao salvar, e ela volta quando o status chegar em “Chegou na loja”. Se o cliente está aguardando, o saldo de venda não muda. A peça com defeito aparece separada na aba Estoque enquanto estiver marcada como “aqui na loja”; desmarque quando ela for devolvida ou recolhida pela fábrica.</p>'
     +(a&&a.hist&&a.hist.length?'<p class="note"><b>Histórico:</b> '+a.hist.map(h=>esc(ASTCURTO[h.st]||h.st)+' em '+dte(h.data)).join(' → ')+'</p>':'')
     +(a?'<div style="margin-top:6px"><button class="btn bad sm w" type="button" data-asdel>Excluir esta assistência</button></div>':''),
    mount:d=>{const fm=$('#frm',d),box=$('#as-pc',d);
+    const cvBox=$('#as-cv',d),cvDraw=(f)=>{const c=up(String(fm.cliente.value||'').trim());if(!f&&cvBox._k===c+'|'+VID)return;cvBox._k=c+'|'+VID;const L=c?S.vendas.filter(x=>up(String(x.cliente||''))===c&&(x.produtoId||x.produto)).sort((a,b)=>String(b.data).localeCompare(String(a.data))):[];
+      if(!L.length){cvBox.innerHTML=c&&!id?'<p class="note" style="margin:6px 0 0">Nenhuma compra deste nome no sistema.</p>':'';return;}
+      cvBox.innerHTML='<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)"><small class="note">Compras deste cliente · toque para usar na assistência</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'
+        +L.map(x=>{const pp=byId('produtos',x.produtoId);return '<button type="button" class="btn alt sm" data-cvp="'+esc(x.id)+'"'+((VID&&(x.vid||x.id)===VID&&pp&&prodLabel(pp)===fm.produto.value)?' style="outline:2px solid var(--acc,#2a6)"':'')+'>'+esc(pp?prodLabel(pp):tc(x.produto))+' · '+dte(x.data)+'</button>';}).join('')+'</div></div>';
+      $$('[data-cvp]',cvBox).forEach(b=>b.onclick=()=>{const x=byId('vendas',b.dataset.cvp);if(!x)return;const pp=byId('produtos',x.produtoId);fm.produto.value=pp?prodLabel(pp):x.produto;VID=x.vid||x.id;fm.produto.dispatchEvent(new Event('input',{bubbles:true}));fm.produto.dispatchEvent(new Event('change',{bubbles:true}));cvDraw(1);});};
+    {const lb=fm.produto.closest('label');if(lb){cvBox.style.gridColumn='1/-1';lb.after(cvBox);}}fm.cliente.addEventListener('change',()=>cvDraw());fm.cliente.addEventListener('input',()=>{clearTimeout(cvBox._t);cvBox._t=setTimeout(cvDraw,250);});cvDraw();
     const lerPec=()=>{$$('[data-pc]',box).forEach(r=>{const i=+r.dataset.pc;PEC[i]=Object.assign(PEC[i]||{},{codigo:$('[data-k=cod]',r).value.trim(),fab:$('[data-k=fab]',r).value,defeito:$('[data-k=def]',r).checked});});};
     const desenhaPec=()=>{lerPec();const bi=fm.elements.bipartida.checked,n=bi?2:1;if(PEC.length&&PEC.length!==n)PEC.forEach(x=>x.defeito=!bi);PEC=PEC.slice(0,n);while(PEC.length<n)PEC.push({codigo:'',fab:'',defeito:!bi});PEC.forEach((x,i)=>x.lado=bi?'Lado '+(i+1):'Peça');
       box.innerHTML='<p class="ttl" style="font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:0 0 8px;font-weight:600">Dados para o Wagner'+(bi?' · base bipartida: marque o lado com defeito':'')+'</p>'+PEC.map((x,i)=>'<div class="blkc" data-pc="'+i+'" style="margin-bottom:8px"><div class="formgrid"><label class="f">'+(bi?'Lado '+(i+1)+' · código de barras':'Código de barras')+'<input data-k="cod" inputmode="numeric" value="'+esc(x.codigo||'')+'"></label><label class="f">Data de fabricação<input data-k="fab" type="date" value="'+esc(x.fab||'')+'"></label>'+(bi?'<label class="f chk full"><input type="checkbox" data-k="def"'+(x.defeito?' checked':'')+'> Este lado está com defeito</label>':'<input type="checkbox" data-k="def" checked hidden>')+'</div></div>').join('');};
@@ -2694,7 +2711,7 @@ function assistForm(id,preset){
     if(!(d.qtd>0)){toast('Informe a quantidade.',true);return false;}
     if(d.status==='programada'&&!d.prog){toast('Informe a data programada.',true);return false;}
     if(d.bipartida&&!PEC.some(x=>x.defeito)){toast('Marque qual lado da base está com defeito.',true);return false;}
-    const ok=await astSalvar(id,{origem:d.origem,tiraSaldo:!!d.tiraSaldo,bipartida:!!d.bipartida,pecas:PEC.map(x=>({lado:x.lado,codigo:x.codigo||'',fab:x.fab||'',defeito:!!x.defeito})),data:d.data,cliente:up(d.cliente||''),produtoId:pr.id,produto:pr.nome,qtd:d.qtd,resolucao:d.origem==='loja'?'':d.resolucao,defeito:d.defeito,status:d.status,prog:d.prog||'',carga:d.carga||'',pedido:d.pedido||'',pecaNaLoja:!!d.pecaNaLoja,obs:d.obs||''});
+    const ok=await astSalvar(id,{origem:d.origem,tiraSaldo:!!d.tiraSaldo,bipartida:!!d.bipartida,pecas:PEC.map(x=>({lado:x.lado,codigo:x.codigo||'',fab:x.fab||'',defeito:!!x.defeito})),data:d.data,cliente:up(d.cliente||''),produtoId:pr.id,produto:pr.nome,qtd:d.qtd,resolucao:d.origem==='loja'?'':d.resolucao,defeito:d.defeito,status:d.status,prog:d.prog||'',carga:d.carga||'',pedido:d.pedido||'',pecaNaLoja:!!d.pecaNaLoja,obs:d.obs||'',vendaId:VID});
     if(ok)toast('Assistência salva.');return ok;}});
 }
 async function assistAvanca(id){
