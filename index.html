@@ -723,10 +723,14 @@ const clean=o=>{const r=Object.assign({},o);delete r.id;return r;};
 async function save(col,id,data){if(data&&(col==='produtos'||col==='avulsos')&&data.nome!=null)data=Object.assign({},data,{nome:up(String(data.nome).trim())});if(data&&(col==='vendas'||col==='estlog')&&data.produto!=null)data=Object.assign({},data,{produto:up(data.produto)});if(data&&col==='pedidos'&&Array.isArray(data.itens))data=Object.assign({},data,{itens:data.itens.map(i=>i&&i.nome!=null?Object.assign({},i,{nome:up(i.nome)}):i)});try{await db.doc(col+'/'+id).set(clean(data));if(col==='pedidos'||col==='splitped')splitAutoSoon();return true;}catch(e){toast('Não foi possível salvar: '+((e&&(e.message||e.code))||'erro'),true);return false;}}
 async function del(col,id){try{await db.doc(col+'/'+id).delete();if(col==='pedidos'||col==='splitped')splitAutoSoon();return true;}catch(e){toast('Não foi possível excluir: '+((e&&(e.message||e.code))||'erro'),true);return false;}}
 
-function openDlg(html,mount){$('#dlg').innerHTML=html;$('#ov').classList.add('open');if(mount)mount($('#dlg'));}
+function openDlg(html,mount){$('#dlg').innerHTML=html;$('#ov').classList.add('open');if(mount)mount($('#dlg'));fmtNums($('#dlg'));}
+/* Valores em dinheiro sempre com 2 casas (49,90 e não 49,9; corta 109,99999…) */
+const isMoneyInp=e=>e&&e.tagName==='INPUT'&&e.type==='number'&&/^0?\.01$/.test(e.getAttribute('step')||'');
+function fmtNums(root){(root||document).querySelectorAll('input[type=number]').forEach(e=>{if(isMoneyInp(e)&&e.value!==''&&isFinite(e.value)&&document.activeElement!==e)e.value=(Math.round(Number(e.value)*100)/100).toFixed(2);});}
+document.addEventListener('focusout',e=>{const t=e.target;if(isMoneyInp(t)&&t.value!==''&&isFinite(t.value))t.value=(Math.round(Number(t.value)*100)/100).toFixed(2);},true);
 function closeDlg(){$('#ov').classList.remove('open');$('#dlg').innerHTML='';$('#dlg').style.maxWidth='';}
 function fieldHtml(f,v){
-  const val=v==null?'':v;
+  const val=v==null?'':(f.type==='number'&&f.step==='0.01'&&v!==''&&isFinite(v)?(Math.round(Number(v)*100)/100).toFixed(2):v);
   if(f.type==='checkbox')return '<label class="f chk '+(f.cls||'')+'"><input type="checkbox" name="'+f.k+'"'+(v?' checked':'')+'> '+esc(f.label)+'</label>';
   let inp;
   if(f.type==='select')inp='<select name="'+f.k+'">'+(f.opts||[]).map(o=>'<option value="'+esc(o.v)+'"'+(String(o.v)===String(val)?' selected':'')+'>'+esc(o.l)+'</option>').join('')+'</select>';
@@ -2461,7 +2465,7 @@ const ctRowsM=(ano,mm,g)=>ctRows(ano,g).filter(c=>ctVis(c,ano,mm));
 function ctParc(c,ano,mm){if(!c.inicio||!c.fim)return '';const tot=ctMi(c.fim)-ctMi(c.inicio)+1,i=ctMi(ano+'-'+mm)-ctMi(c.inicio)+1;if(tot<2||i<1||i>tot)return '';return 'Parcela '+i+' de '+tot+(i===tot?' · última':' · faltam '+(tot-i));}
 const ctCell=(c,mm)=>(c.m&&c.m[mm])||{};
 const ctFrete=(ano,mm)=>sum(S.vendas.filter(v=>String(v.data).slice(0,7)===ano+'-'+mm),v=>Number(v.frete)||0);
-const ctVal=(c,ano,mm)=>{const x=ctCell(c,mm).v;if(x!=null&&x!=='')return Number(x)||0;return c.auto==='frete'?ctFrete(String(ano),mm):0;};
+const ctVal=(c,ano,mm)=>{const x=ctCell(c,mm).v;if(x!=null&&x!=='')return Math.round((Number(x)||0)*100)/100;return c.auto==='frete'?Math.round(ctFrete(String(ano),mm)*100)/100:0;};
 const ctDia=(c,mm)=>Number(ctCell(c,mm).d)||Number(c.venc)||0;
 const ctSum=(ano,mm,g)=>{const R=ctRowsM(ano,mm,g),o={v:sum(R,c=>ctVal(c,ano,mm)),p:sum(R,c=>ctPg(c,ano,mm))};const dv=divConta(String(ano),mm);if(dv&&dv.grupo===g){o.v+=dv.v;o.p+=dv.p;}return o;};
 const ctFin=c=>c.auto==='frete'?'frete':(c.fin!=null&&c.fin!==''?c.fin:(/IMPOSTO/i.test(c.nome||'')?'imp':''));
@@ -2535,6 +2539,22 @@ function dvdItens(ym){const a=ym.slice(0,4),mm=ym.slice(5,7),o=[];
     pp.parc.forEach(x=>{if(String(x.dia).slice(0,7)!==ym)return;o.push({orig:'ped',id:P.id,ym,venc:x.dia,desc:'Pedido Ortobom '+(P.numero||''),forma:fp==='cartao'?'CARTÃO PRÓPRIO · pedidos Ortobom':up(fpCurto(fp))+' · ORTOBOM',loja:'ORTOBOM',compra:P.data||'',parc:x.de>1?x.n+'/'+x.de:'',v:Number(x.v)||0,pago:x.paga?Number(x.v)||0:0,grupo:'Pedidos Ortobom',obs:''});});
     if(fp==='pos15'&&pp.prazo&&pp.prazo.slice(0,7)===ym&&!pp.ok)o.push({orig:'ped',id:P.id,ym,venc:pp.prazo,desc:'Pedido Ortobom '+(P.numero||'')+' (pós 15)',forma:'PÓS 15 DIAS · ORTOBOM',loja:'ORTOBOM',compra:P.data||'',parc:'',v:pp.falta,pago:0,grupo:'Pedidos Ortobom',obs:'falta cobrir com vendas na Blu'});});
   return o;}
+const dvdCartao=k=>k&&k!==DVD_SEM&&!/^CUSTOS DIVERSOS|ORTOBOM|SEM NOME/.test(k);
+function dvdFaturaDlg(k,ym){const X=dvdItens(ym).filter(x=>x.forma===k&&x.orig!=='ped'),ab=X.filter(x=>x.pago<x.v-0.005),todo=!ab.length,L=todo?X:ab,lab=MESES[Number(ym.slice(5,7))-1]+' de '+ym.slice(0,4);
+  if(!X.length){toast('Nada no '+k+' em '+lab.toLowerCase()+'.',true);return;}
+  openDlg('<div class="dh"><h3>'+(todo?'Desfazer pagamento da fatura':'Paguei a fatura')+'</h3><button class="x" data-close>×</button></div><p class="note"><b>💳 '+esc(k)+'</b> · '+esc(lab)+'<br>'+(todo?'Todas já estão pagas. Desmarque para voltar a ficar em aberto.':'Ao confirmar, todas as despesas marcadas abaixo ficam como pagas de uma vez.')+'</p>'
+   +'<div class="tw" style="max-height:46vh;overflow:auto"><table><thead><tr><th><input type="checkbox" id="fa-all" checked></th><th>Descrição</th><th>Parcela</th><th class="r">Valor</th></tr></thead><tbody>'
+   +L.map((x,i)=>'<tr><td><input type="checkbox" class="fa-i" data-i="'+i+'" checked></td><td>'+esc(x.desc)+(x.loja?'<br><small style="color:var(--mu)">'+esc(x.loja)+'</small>':'')+'</td><td>'+(x.parc||'—')+'</td><td class="r">'+brl(todo?x.v:x.v-x.pago)+'</td></tr>').join('')
+   +'</tbody></table></div><p style="margin:10px 0"><b>Total marcado: <span id="fa-tot"></span></b></p><div class="ft"><button class="btn alt" type="button" data-close>Cancelar</button><button class="btn" type="button" id="fa-ok">'+(todo?'Desmarcar como pagas':'✓ Marcar todas como pagas')+'</button></div>',
+   d=>{const sel=()=>[...d.querySelectorAll('.fa-i')].filter(e=>e.checked).map(e=>L[Number(e.dataset.i)]);
+     const upd=()=>{$('#fa-tot',d).textContent=brl(sum(sel(),x=>todo?x.v:x.v-x.pago));};upd();
+     d.addEventListener('change',e=>{if(e.target.id==='fa-all')d.querySelectorAll('.fa-i').forEach(c=>c.checked=e.target.checked);upd();});
+     $('#fa-ok',d).onclick=async()=>{const S2=sel();if(!S2.length){toast('Marque ao menos uma.',true);return;}
+       for(const x of S2){const mm=x.ym.slice(5,7);
+         if(x.orig==='conta'){const c=byId('contas',x.id);if(c)await ctSetCell(c.id,mm,{p:todo?0:ctVal(c,x.ym.slice(0,4),mm)});}
+         else if(x.orig==='div'){const r=byId('diversos',x.id);if(r)await saveLocal('diversos',r.id,Object.assign({},r,{pago:!todo}));}}
+       closeDlg();toast((todo?'Desmarcadas ':'Pagas ')+S2.length+' despesa'+(S2.length>1?'s':'')+' do '+k+'.');render();};
+     lockDlg(d);});}
 function vDividas(){const n=new Date(),f=F.dvd;if(!f.ym)f.ym=n.getFullYear()+'-'+mm2(n.getMonth()+1);
   const meses=f.ym==='prox'?Array.from({length:12},(_,i)=>{const d=new Date(n.getFullYear(),n.getMonth()+i,1);return d.getFullYear()+'-'+mm2(d.getMonth()+1);}):[f.ym];
   const ALL=[].concat(...meses.map(dvdItens)),q=(f.q||'').lcx();
@@ -2555,7 +2575,8 @@ function vDividas(){const n=new Date(),f=F.dvd;if(!f.ym)f.ym=n.getFullYear()+'-'
     +'<label class="f">Situação'+sel('dvd-st',f.st,[['','Todas'],['apagar','A pagar'],['vencida','Vencidas'],['pago','Pagas']])+'</label>'
     +inp('dvd-q',f.q,'Buscar','search','descrição, loja…')+((f.forma||f.loja||f.de||f.ate||f.st||f.q)?'<button class="btn alt sm" type="button" data-dvdclr>Limpar filtros</button>':'')+'</div>';
   h+='<div class="grid kband">'+card('Total · '+lab,brl(tot),nbr(L.length,0)+' conta'+(L.length===1?'':'s')+' no filtro')+card('Já pago',brl(pg),'')+card('Falta pagar',brl(tot-pg),'')+card('Vencidas',brl(sum(L.filter(x=>st(x)==='vencida'),x=>x.v-x.pago)),nbr(L.filter(x=>st(x)==='vencida').length,0)+' conta(s)')+'</div>';
-  if(porF.length>1||!f.forma)h+='<div class="recbox"><div class="rhd"><b>Por forma de pagamento · '+esc(lab)+'</b><small class="note">toque para filtrar</small></div><div class="rgrid">'+porF.sort((a,b)=>b[1]-a[1]).map(([k,v,fa,c2])=>'<button type="button" class="rc'+(f.forma===k?' tot':'')+'" data-dvdf="'+esc(k)+'" style="cursor:pointer;text-align:left;font:inherit;border:1px solid var(--line)"><span class="lb">'+esc(k)+'</span><b>'+brl(v)+'</b><small>'+c2+' conta'+(c2>1?'s':'')+(fa>0.005?' · falta '+brl(fa):' · tudo pago')+'</small></button>').join('')+'</div></div>';
+  if(porF.length>1||!f.forma)h+='<div class="recbox"><div class="rhd"><b>Por forma de pagamento · '+esc(lab)+'</b><small class="note">toque para filtrar</small></div><div class="rgrid">'+porF.sort((a,b)=>b[1]-a[1]).map(([k,v,fa,c2])=>'<button type="button" class="rc'+(f.forma===k?' tot':'')+'" data-dvdf="'+esc(k)+'" style="cursor:pointer;text-align:left;font:inherit;border:1px solid var(--line)"><span class="lb">'+esc(k)+'</span><b>'+brl(v)+'</b><small>'+c2+' conta'+(c2>1?'s':'')+(fa>0.005?' · falta '+brl(fa):' · tudo pago')+'</small>'+(f.ym!=='prox'&&dvdCartao(k)?'<span class="btn sm'+(fa>0.005?'':' alt')+'" data-dvdfat="'+esc(k)+'" style="margin-top:6px;display:inline-block">'+(fa>0.005?'✓ Paguei a fatura':'Desfazer')+'</span>':'')+'</button>').join('')+'</div></div>';
+  if(f.forma&&dvdCartao(f.forma)&&f.ym!=='prox'){const fa=sum(L.filter(x=>x.orig!=='ped'),x=>Math.max(0,x.v-x.pago));h+='<div class="bar" style="gap:10px;align-items:center"><b>💳 Fatura '+esc(f.forma)+' · '+esc(lab)+'</b>'+(fa>0.005?'<button class="btn" type="button" data-dvdfat="'+esc(f.forma)+'">✓ Paguei a fatura ('+brl(fa)+')</button>':'<span class="bd est">Fatura paga</span> <button class="btn alt sm" type="button" data-dvdfat="'+esc(f.forma)+'">Desfazer</button>')+'</div>';}
   h+=tbl([{h:'Vencimento',f:r=>r.semDia?'<span title="sem dia definido">'+MESES[Number(r.ym.slice(5,7))-1].slice(0,3)+'/'+r.ym.slice(2,4)+'</span>':dte(r.venc)},{h:'Descrição',f:r=>'<b>'+esc(r.desc)+'</b>'+(r.obs?'<br><small style="color:var(--mu)">'+esc(r.obs)+'</small>':'')},{h:'Forma de pagamento',f:r=>esc(r.forma)},{h:'Loja',f:r=>esc(r.loja||'—')},{h:'Comprado em',f:r=>r.compra?dte(r.compra):'—'},{h:'Parcela',f:r=>r.parc||'—'},{h:'Valor',r:1,f:r=>'<b>'+brl(r.v)+'</b>'},{h:'Situação',f:r=>stB[st(r)]},{h:'',f:r=>'<button type="button" class="btn alt sm" data-dvdo="'+r.orig+'|'+esc(r.id)+'|'+r.ym+'">Abrir</button>'}],L,{empty:'Nada encontrado com esses filtros.',foot:'<td colspan="6"><b>Total'+((f.forma||f.loja||f.de||f.ate||f.st||f.q)?' do filtro':'')+'</b></td><td class="r"><b>'+brl(tot)+'</b></td><td colspan="2">falta '+brl(tot-pg)+'</td>'});
   /* próximos meses */
   const prox=Array.from({length:6},(_,i)=>{const d=new Date(n.getFullYear(),n.getMonth()+i,1);return d.getFullYear()+'-'+mm2(d.getMonth()+1);}),PX=prox.map(m=>dvdItens(m)),fo=[...new Set([].concat(...PX).map(x=>x.forma))].sort((a,b)=>(a===DVD_SEM)-(b===DVD_SEM)||a.localeCompare(b));
@@ -3273,7 +3294,7 @@ function render(){
   if(r==='vendas'&&s==='lancar'&&CAN)saleEditor($('#lanc'),novaVenda(),()=>{render();});
   if(r==='vendas'&&s==='lancar'&&!CAN)$('#lanc').innerHTML='<div class="empty">Seu acesso é somente leitura.</div>';
   applyLoja();
-  zoneLocks();
+  zoneLocks();fmtNums(M);
   gotoFlash();
 }
 /* Cadeado nos campos que salvam direto na página (contas do mês, planilhas do Financeiro, configurações, base de cada colchão…). */
@@ -3325,6 +3346,7 @@ M.addEventListener('click',async e=>{
   if(D.ctcard!==undefined){F.ct.card=F.ct.card===D.ctcard?'':D.ctcard;render();return;}
   if(D.alr){alrDlg(D.alr);return;}
   if(D.dvdm){const f=F.dvd,b=f.ym==='prox'?today().slice(0,7):f.ym,d=new Date(Number(b.slice(0,4)),Number(b.slice(5,7))-1+Number(D.dvdm),1);f.ym=d.getFullYear()+'-'+mm2(d.getMonth()+1);render();return;}
+  {const fb=e.target.closest('[data-dvdfat]');if(fb){dvdFaturaDlg(fb.dataset.dvdfat,F.dvd.ym);return;}}
   if(D.dvdf!==undefined){F.dvd.forma=F.dvd.forma===D.dvdf?'':D.dvdf;render();return;}
   if(D.dvdmx){const [m,k]=D.dvdmx.split('|');F.dvd.ym=m;F.dvd.forma=k;render();window.scrollTo({top:0,behavior:'smooth'});return;}
   if(t.hasAttribute&&t.hasAttribute('data-dvdclr')){Object.assign(F.dvd,{forma:'',loja:'',de:'',ate:'',st:'',q:''});render();return;}
