@@ -2595,13 +2595,17 @@ async function ctSetCell(id,mm,patch){
 }
 function ctRowForm(id,grupo){
   const ano=F.ct.ano,mes=F.ct.mes==='ano'?'01':F.ct.mes,c=id?byId('contas',id):{ano,grupo:grupo||'fixa',nome:'',venc:'',m:{}},mn=MESES[Number(mes)-1];
-  const rep=id?[{v:'nao',l:'Não alterar valores'},{v:'mes',l:'Só em '+mn},{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'parc',l:'Em parcelas a partir de '+mn}]
-             :[{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'parc',l:'Em parcelas a partir de '+mn},{v:'mes',l:'Só em '+mn+' (1 vez)'},{v:'nao',l:'Não preencher valores'}];
+  const rep=id?[{v:'nao',l:'Não alterar valores'},{v:'mes',l:'Só em '+mn},{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'parc',l:'Parcelado: digito quantas parcelas e o sistema calcula o último mês'}]
+             :[{v:'parc',l:'Parcelado: digito quantas parcelas e o sistema calcula o último mês'},{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'mes',l:'Só em '+mn+' (1 vez)'},{v:'nao',l:'Não preencher valores'}];
   const defRep=id?'nao':((grupo||c.grupo)==='fixa'?'fixa':'mes');
-  formDlg({lock:!!id,title:id?'Editar conta':'Nova conta',fields:[{k:'nome',label:'Descrição',req:1,cls:'full'},{k:'grupo',label:'Grupo',type:'select',opts:CT_G.map(x=>({v:x[0],l:x[1]}))},{k:'venc',label:'Dia do vencimento (padrão)',type:'number',step:'1'},{k:'valor',label:'Valor de cada mês/parcela (R$)',type:'number',step:'0.01'},{k:'repetir',label:'Repetição',type:'select',opts:rep,cls:'full'},{k:'parcelas',label:'Quantas parcelas',type:'number',step:'1'},{k:'fim',label:'Último mês',type:'month'},{k:'fin',label:'Tipo no Financeiro',type:'select',cls:'full',opts:CT_FIN.map(x=>({v:x[0],l:x[1]}))},{k:'seg',label:'Pago no mês seguinte ao de referência (ex.: mensalidade paga dia 10 do mês seguinte)',type:'checkbox',cls:'full'}],
-    values:Object.assign({},c,{valor:id?(Number(ctCell(c,mes).v)||''):'',repetir:defRep,parcelas:2,seg:!!c.seg,fim:c.fim||'',fin:id?ctFin(c)==='frete'?'':ctFin(c):''}),
+  formDlg({lock:!!id,title:id?'Editar conta':'Nova conta',fields:[{k:'nome',label:'Descrição',req:1,cls:'full'},{k:'grupo',label:'Grupo',type:'select',opts:CT_G.map(x=>({v:x[0],l:x[1]}))},{k:'venc',label:'Dia do vencimento (padrão)',type:'number',step:'1'},{k:'valor',label:'Valor de cada mês/parcela (R$)',type:'number',step:'0.01'},{k:'repetir',label:'Repetição',type:'select',opts:rep,cls:'full'},{k:'parcelas',label:'Total de parcelas',type:'number',step:'1'},{k:'parcIni',label:'Parcela de '+mn+' é a nº',type:'number',step:'1'},{k:'fim',label:'Último mês',type:'month'},{k:'fin',label:'Tipo no Financeiro',type:'select',cls:'full',opts:CT_FIN.map(x=>({v:x[0],l:x[1]}))},{k:'seg',label:'Pago no mês seguinte ao de referência (ex.: mensalidade paga dia 10 do mês seguinte)',type:'checkbox',cls:'full'}],
+    values:Object.assign({},c,{valor:id?(Number(ctCell(c,mes).v)||''):'',repetir:defRep,parcelas:2,parcIni:1,seg:!!c.seg,fim:c.fim||'',fin:id?ctFin(c)==='frete'?'':ctFin(c):''}),
     mount:dl=>{const f=$('#frm',dl),r=f.elements.repetir,lp=f.elements.parcelas.closest('label'),lf=f.elements.fim.closest('label');
-      const upd=()=>{lp.style.display=r.value==='parc'?'':'none';lf.style.display=r.value==='ate'?'':'none';};
+      const li=f.elements.parcIni.closest('label'),info=document.createElement('p');info.className='note full';info.style.gridColumn='1/-1';li.after(info);
+      const calc=()=>{const N=Math.max(1,Math.round(Number(f.elements.parcelas.value)||1)),I=Math.min(N,Math.max(1,Math.round(Number(f.elements.parcIni.value)||1))),q=N-I+1,st=Number(mes)+(f.elements.seg&&f.elements.seg.checked?1:0),e=st+q-1,ea=Number(ano)+Math.floor((e-1)/12),em=((e-1)%12)+1,v=Number(f.elements.valor.value)||0;
+        info.innerHTML='Vai lançar <b>'+q+' parcela'+(q>1?'s':'')+'</b> ('+I+'/'+N+' até '+N+'/'+N+'), de <b>'+MESES[((st-1)%12)]+'</b> até <b>'+MESES[em-1]+' de '+ea+'</b>'+(v?' · total '+brl(v*q):'')+'.';};
+      const upd=()=>{const pc=r.value==='parc';lp.style.display=pc?'':'none';li.style.display=pc?'':'none';info.style.display=pc?'':'none';lf.style.display=r.value==='ate'?'':'none';if(pc)calc();};
+      ['parcelas','parcIni','valor'].forEach(k=>f.elements[k].addEventListener('input',calc));if(f.elements.seg)f.elements.seg.addEventListener('change',calc);
       r.addEventListener('change',upd);upd();},
     onSave:async d=>{
       const v=Number(d.valor)||0,nome=d.nome.trim().toUpperCase(),docs=new Map();
@@ -2616,7 +2620,7 @@ function ctRowForm(id,grupo){
       const ini=Number(mes)+(d.seg?1:0);
       let n=0;
       if(d.repetir==='mes')n=1;
-      else if(d.repetir==='parc')n=Math.max(1,Math.round(Number(d.parcelas)||1));
+      else if(d.repetir==='parc'){const N=Math.max(1,Math.round(Number(d.parcelas)||1)),I=Math.min(N,Math.max(1,Math.round(Number(d.parcIni)||1)));n=N-I+1;var PN=N,PI=I;}
       else if(d.repetir==='fixa'){const ult=Math.max(Number(ano)+1,...ctAnos().map(Number));n=(ult-Number(ano))*12+12-ini+1;}
       else if(d.repetir==='ate'){
         if(!d.fim){toast('Escolha o último mês da conta.',true);return false;}
@@ -2625,7 +2629,7 @@ function ctRowForm(id,grupo){
       if(v>0&&n>0){
         for(let k=0;k<n;k++){const idx=ini+k,off=Math.floor((idx-1)/12),m=((idx-1)%12)+1,mk=mm2(m),t=getDoc(Number(ano)+off);
           const ref=d.seg?MESES[(Number(mes)+k-1)%12].slice(0,3).toLowerCase():'';
-          const obs=[d.seg?'ref. '+ref:''].filter(Boolean).join(' · ');
+          const obs=[d.repetir==='parc'?mm2(PI+k)+'/'+mm2(PN):'',d.seg?'ref. '+ref:''].filter(Boolean).join(' · ');
           const prev=t.data.m[mk]||{};t.data.m[mk]=Object.assign({},prev,{v},obs&&!prev.o?{o:obs}:{});}}
       else if(d.repetir==='fixa'||d.repetir==='ate'){ /* sem valor: ainda assim cria a linha nos outros anos */
         const ult=d.repetir==='fixa'?Math.max(Number(ano)+1,...ctAnos().map(Number)):Number(d.fim.slice(0,4));
