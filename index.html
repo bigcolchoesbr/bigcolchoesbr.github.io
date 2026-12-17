@@ -933,7 +933,7 @@ let ALR={},GOTO=null;
 /* Atalhos do Resumo: em vez da página inteira, mostra exatamente os itens do aviso e abre cada um. */
 function alrDlg(k){const L=ALR[k]||[];const row=(a,b,c,attr)=>'<button type="button" class="alrow" '+attr+'><span><b>'+a+'</b><small>'+b+'</small></span><em>'+c+'</em></button>';
   let t='',h='',go=k;
-  if(k==='contas'){t=L.some(x=>x.vencida)?'Contas vencidas':'Contas que vencem em 7 dias';h=L.map((x,i)=>row(esc(x.nome),(x.vencida?'<b class="neg">venceu '+dte(x.dia)+'</b>':'vence '+dte(x.dia))+' · '+MESES[Number(x.mm)-1]+' de '+x.a,brl(x.v),'data-alri="'+i+'"')).join('');}
+  if(k==='contas'){t=L.some(x=>x.vencida)?'Contas vencidas':'Contas que vencem em 7 dias';h=L.map((x,i)=>row(esc(x.nome)+(x.card?' <small style="font-weight:400">('+x.n+' despesa'+(x.n>1?'s':'')+')</small>':''),(x.vencida?'<b class="neg">venceu '+dte(x.dia)+'</b>':'vence '+dte(x.dia))+' · '+MESES[Number(x.mm)-1]+' de '+x.a,brl(x.v),'data-alri="'+i+'"')).join('');}
   if(k==='estoque'){t='Produtos no estoque mínimo';h=L.map((x,i)=>row(esc(x.p.nome)+' '+esc(medida(x.p)),'mínimo '+nbr(Number(x.e.min)||0,0),'tem '+nbr(Number(x.e.qtd)||0,0),'data-alri="'+i+'"')).join('');}
   if(k==='vendas'){t='Entregas pendentes';h=L.map((v,i)=>{const dias=Math.round((new Date(today())-new Date(String(v.data).slice(0,10)))/864e5);return row(esc(tc(v.cliente)),nbr(v.qtd||1,0)+'× '+esc(tc(v.produto))+' '+esc(medV(v))+' · '+(v.sit==='fornecedor'?'aguardando a fábrica':'entrega posterior'),'vendido '+dte(v.data)+'<br><small>há '+dias+' dia'+(dias===1?'':'s')+'</small>','data-alri="'+i+'"');}).join('');}
   if(k==='pedidos'){t='Pedidos Ortobom em aberto';h=L.map((p,i)=>row('Pedido '+esc(p.numero||'—'),esc(p.status||'')+(p.prog?' · programado '+dte(p.prog):'')+' · feito em '+dte(p.data),brl(pedTot(p)),'data-alri="'+i+'"')).join('');}
@@ -941,7 +941,8 @@ function alrDlg(k){const L=ALR[k]||[];const row=(a,b,c,attr)=>'<button type="but
   openDlg('<h2>'+t+'</h2><p class="note">Toque em um item para abrir.</p><div class="alrl">'+(h||'<div class="empty">Nada aqui agora.</div>')+'</div><div class="foot"><button type="button" class="btn alt" data-alrgo>Ver a página inteira</button><button type="button" class="btn" data-close>Fechar</button></div>',d=>{
     $('[data-close]',d).onclick=closeDlg;$('[data-alrgo]',d).onclick=()=>{closeDlg();location.hash=go;};
     $$('[data-alri]',d).forEach(b=>b.onclick=()=>{const x=L[+b.dataset.alri];closeDlg();
-      if(k==='contas'){F.ct.ano=x.a;F.ct.mes=x.mm;GOTO='[data-row="'+x.id+'"]';if(location.hash==='#contas-'+x.a)render();else location.hash='contas-'+x.a;}
+      if(k==='contas'&&x.card){F.dvd=Object.assign({},F.dvd,{ym:x.a+'-'+x.mm,forma:x.card,loja:'',de:'',ate:'',st:'',q:''});if(location.hash==='#contas-dividas')render();else location.hash='contas-dividas';}
+      else if(k==='contas'){F.ct.ano=x.a;F.ct.mes=x.mm;GOTO='[data-row="'+x.id+'"]';if(location.hash==='#contas-'+x.a)render();else location.hash='contas-'+x.a;}
       else if(k==='estoque'){GOTO='[data-pid="'+x.p.id+'"],[data-id="'+x.p.id+'"]';location.hash='estoque';}
       else if(k==='vendas')setTimeout(()=>vendaDetalhe(x.data,x.cliente),200);
       else if(k==='pedidos')setTimeout(()=>pedidoEditor(x.id),200);
@@ -951,7 +952,9 @@ function ctPend(){
   const hoje=today(),lim=new Date(Date.now()+7*864e5-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),now=new Date(),o=[];
   const cy=now.getFullYear(),cm=now.getMonth()+1;
   for(let i=1;i<=cm+1;i++){const a=String(cy+Math.floor((i-1)/12)),mm=mm2(((i-1)%12)+1);
-    CT_G.forEach(([g])=>ctRowsM(a,mm,g).forEach(c=>{const v=ctVal(c,a,mm),p=ctPg(c,a,mm);if(v-p<=0.005)return;const d=ctDia(c,mm);const dia=a+'-'+mm+'-'+mm2(Math.min(d||28,28));o.push({id:c.id,a,mm,nome:c.nome,dia,v:v-p,vencida:dia<hoje,breve:dia>=hoje&&dia<=lim});}));}
+    CT_G.forEach(([g])=>ctRowsM(a,mm,g).forEach(c=>{const v=ctVal(c,a,mm),p=ctPg(c,a,mm);if(v-p<=0.005)return;const d=ctDia(c,mm);const dia=a+'-'+mm+'-'+mm2(Math.min(d||28,28));const card=up(String(c.cartao||'').trim());
+      if(card){const k=card+'|'+a+mm,ex=o.find(x=>x.k===k);if(ex){ex.v+=v-p;ex.n++;(ex.ds[dia]=(ex.ds[dia]||0)+1);const dd=Object.keys(ex.ds).sort((x,y)=>ex.ds[y]-ex.ds[x]||(x<y?1:-1))[0];ex.dia=dd;ex.vencida=dd<hoje;ex.breve=dd>=hoje&&dd<=lim;return;}o.push({k,card,a,mm,ds:{[dia]:1},nome:'💳 Fatura '+card,dia,v:v-p,n:1,vencida:dia<hoje,breve:dia>=hoje&&dia<=lim});return;} /* despesas no cartão: uma só conta, a fatura */
+      o.push({id:c.id,a,mm,nome:c.nome,dia,v:v-p,vencida:dia<hoje,breve:dia>=hoje&&dia<=lim});}));}
   return o.sort((a,b)=>a.dia<b.dia?-1:1);
 }
 function vResumo(){
