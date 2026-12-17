@@ -2462,7 +2462,14 @@ const ctRows=(ano,g)=>S.contas.filter(c=>String(c.ano)===String(ano)&&c.grupo===
 const ctMi=ym=>Number(ym.slice(0,4))*12+Number(ym.slice(5,7));
 function ctVis(c,ano,mm){const ym=ano+'-'+mm,x=ctCell(c,mm);if(x.x)return false;if((Number(x.v)||0)>0||(Number(x.p)||0)>0)return true;if(c.inicio&&ym<c.inicio)return false;if(c.fim&&ym>c.fim)return false;return true;}
 const ctRowsM=(ano,mm,g)=>ctRows(ano,g).filter(c=>ctVis(c,ano,mm));
-function ctParc(c,ano,mm){if(!c.inicio||!c.fim)return '';const tot=ctMi(c.fim)-ctMi(c.inicio)+1,i=ctMi(ano+'-'+mm)-ctMi(c.inicio)+1;if(tot<2||i<1||i>tot)return '';return 'Parcela '+i+' de '+tot+(i===tot?' · última':' · faltam '+(tot-i));}
+/* Parcelas: lê as observações "03/10" da conta (e da mesma conta nos outros anos) para saber a parcela de cada mês */
+function ctParcInfo(c,ano,mm){const abs=ctMi(ano+'-'+mm),rx=/(?:^|\D)(\d{1,2})\/(\d{1,2})(?!\d)/;let best=null;
+  const docs=S.contas.filter(x=>x.id===c.id||(String(x.ano)!==String(c.ano)&&x.nome===c.nome&&x.grupo===c.grupo&&(x.cartao||'')===(c.cartao||'')));
+  docs.forEach(x=>Object.entries(x.m||{}).forEach(([k,cell])=>{const mt=String(cell.o||'').match(rx);if(!mt)return;const i=Number(mt[1]),N=Number(mt[2]);if(!(N>=2&&i>=1&&i<=N))return;const a=ctMi(x.ano+'-'+k),dist=Math.abs(a-abs);if(!best||dist<best.dist)best={dist,cur:i+(abs-a),N};}));
+  if(best&&best.cur>=1&&best.cur<=best.N)return {i:best.cur,N:best.N};
+  if(c.inicio&&c.fim){const tot=ctMi(c.fim)-ctMi(c.inicio)+1,i=abs-ctMi(c.inicio)+1;if(tot>=2&&i>=1&&i<=tot)return {i,N:tot};}
+  return null;}
+function ctParc(c,ano,mm){const P=ctParcInfo(c,ano,mm);if(P)return 'Parcela '+P.i+' de '+P.N+(P.i===P.N?' · última':' · faltam '+(P.N-P.i));if(!c.inicio||!c.fim)return '';const tot=ctMi(c.fim)-ctMi(c.inicio)+1,i=ctMi(ano+'-'+mm)-ctMi(c.inicio)+1;if(tot<2||i<1||i>tot)return '';return 'Parcela '+i+' de '+tot+(i===tot?' · última':' · faltam '+(tot-i));}
 const ctCell=(c,mm)=>(c.m&&c.m[mm])||{};
 const ctFrete=(ano,mm)=>sum(S.vendas.filter(v=>String(v.data).slice(0,7)===ano+'-'+mm),v=>Number(v.frete)||0);
 const ctVal=(c,ano,mm)=>{const x=ctCell(c,mm).v;if(x!=null&&x!=='')return Math.round((Number(x)||0)*100)/100;return c.auto==='frete'?Math.round(ctFrete(String(ano),mm)*100)/100:0;};
@@ -2667,9 +2674,10 @@ function ctRowForm(id,grupo){
   const ano=F.ct.ano,mes=F.ct.mes==='ano'?'01':F.ct.mes,c=id?byId('contas',id):{ano,grupo:grupo||'fixa',nome:'',venc:'',m:{}},mn=MESES[Number(mes)-1];
   const rep=id?[{v:'nao',l:'Não alterar valores'},{v:'mes',l:'Só em '+mn},{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'parc',l:'Parcelado: digito quantas parcelas e o sistema calcula o último mês'}]
              :[{v:'parc',l:'Parcelado: digito quantas parcelas e o sistema calcula o último mês'},{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'mes',l:'Só em '+mn+' (1 vez)'},{v:'nao',l:'Não preencher valores'}];
-  const defRep=id?'nao':((grupo||c.grupo)==='fixa'?'fixa':'mes');
+  const PI0=id?ctParcInfo(c,ano,mes):null;
+  const defRep=id?(PI0?'parc':'nao'):((grupo||c.grupo)==='fixa'?'fixa':'mes');
   formDlg({lock:!!id,title:id?'Editar conta':'Nova conta',fields:[{k:'nome',label:'Descrição',req:1,cls:'full'},{k:'grupo',label:'Grupo',type:'select',opts:CT_G.map(x=>({v:x[0],l:x[1]}))},{k:'venc',label:'Dia do vencimento (padrão)',type:'number',step:'1'},{k:'valor',label:'Valor de cada mês/parcela (R$)',type:'number',step:'0.01'},{k:'repetir',label:'Repetição',type:'select',opts:rep,cls:'full'},{k:'parcelas',label:'Total de parcelas',type:'number',step:'1'},{k:'parcIni',label:'Parcela de '+mn+' é a nº',type:'number',step:'1'},{k:'fim',label:'Último mês',type:'month'},{k:'cartao',label:'Pago com (cartão) · opcional'},{k:'lojaC',label:'Loja onde comprei · opcional'},{k:'dataC',label:'Dia da compra · opcional',type:'date'},{k:'obsMes',label:'Observação de '+mn,cls:'full'},{k:'fin',label:'Tipo no Financeiro',type:'select',cls:'full',opts:CT_FIN.map(x=>({v:x[0],l:x[1]}))},{k:'seg',label:'Pago no mês seguinte ao de referência (ex.: mensalidade paga dia 10 do mês seguinte)',type:'checkbox',cls:'full'}],
-    values:Object.assign({},c,{lojaC:c.lojaC||'',dataC:c.dataC||'',cartao:c.cartao||'',obsMes:id?(ctCell(c,mes).o||''):'',valor:id?(Number(ctCell(c,mes).v)||''):'',repetir:defRep,parcelas:2,parcIni:1,seg:!!c.seg,fim:c.fim||'',fin:id?ctFin(c)==='frete'?'':ctFin(c):''}),
+    values:Object.assign({},c,{lojaC:c.lojaC||'',dataC:c.dataC||'',cartao:c.cartao||'',obsMes:id?(ctCell(c,mes).o||''):'',valor:id?(Number(ctCell(c,mes).v)||''):'',repetir:defRep,parcelas:PI0?PI0.N:2,parcIni:PI0?PI0.i:1,seg:!!c.seg,fim:c.fim||'',fin:id?ctFin(c)==='frete'?'':ctFin(c):''}),
     mount:dl=>{const f=$('#frm',dl),r=f.elements.repetir;{let dlc=document.getElementById('dl-card');if(!dlc){dlc=document.createElement('datalist');dlc.id='dl-card';document.body.appendChild(dlc);}dlc.innerHTML=ctCartoes().map(x=>'<option value="'+esc(x)+'"></option>').join('');f.elements.cartao.setAttribute('list','dl-card');{let dll=document.getElementById('dl-lojac');if(!dll){dll=document.createElement('datalist');dll.id='dl-lojac';document.body.appendChild(dll);}dll.innerHTML=[...new Set(S.contas.map(x=>up(String(x.lojaC||'').trim())).filter(Boolean))].sort().map(x=>'<option value="'+esc(x)+'"></option>').join('');f.elements.lojaC.setAttribute('list','dl-lojac');}f.elements.cartao.placeholder='ex.: AMEX, C6, ITAÚ';}const lp=f.elements.parcelas.closest('label'),lf=f.elements.fim.closest('label');
       const li=f.elements.parcIni.closest('label'),info=document.createElement('p');info.className='note full';info.style.gridColumn='1/-1';li.after(info);
       const calc=()=>{const N=Math.max(1,Math.round(Number(f.elements.parcelas.value)||1)),I=Math.min(N,Math.max(1,Math.round(Number(f.elements.parcIni.value)||1))),q=N-I+1,st=Number(mes)+(f.elements.seg&&f.elements.seg.checked?1:0),e=st+q-1,ea=Number(ano)+Math.floor((e-1)/12),em=((e-1)%12)+1,v=Number(f.elements.valor.value)||0;
@@ -2686,7 +2694,7 @@ function ctRowForm(id,grupo){
         else{const ex=S.contas.find(x=>String(x.ano)===String(a)&&x.grupo===d.grupo&&x.nome===nome);if(ex){const dd=Object.assign({},ex);delete dd.id;t={id:ex.id,data:dd};}else t={id:'ct'+uid(),data:{ano:String(a),grupo:d.grupo,nome,venc:'',ord:0,m:{}}};}
         t.data.m=Object.assign({},t.data.m||{});docs.set(key,t);return t;};
       getDoc(ano);
-      const ym=i=>{const o=i-1;return (Number(ano)+Math.floor(o/12))+'-'+mm2((o%12)+1);};  /* i = mês absoluto contado a partir de jan/ano (1..) */
+      const ym=i=>{const o=i-1;return (Number(ano)+Math.floor(o/12))+'-'+mm2((((o%12)+12)%12)+1);};  /* i = mês absoluto contado a partir de jan/ano (1..) */
       const ini=Number(mes)+(d.seg?1:0);
       let n=0;
       if(d.repetir==='mes')n=1;
@@ -2700,14 +2708,15 @@ function ctRowForm(id,grupo){
         for(let k=0;k<n;k++){const idx=ini+k,off=Math.floor((idx-1)/12),m=((idx-1)%12)+1,mk=mm2(m),t=getDoc(Number(ano)+off);
           const ref=d.seg?MESES[(Number(mes)+k-1)%12].slice(0,3).toLowerCase():'';
           const obs=[d.repetir==='parc'?mm2(PI+k)+'/'+mm2(PN):'',d.seg?'ref. '+ref:''].filter(Boolean).join(' · ');
-          const prev=t.data.m[mk]||{};t.data.m[mk]=Object.assign({},prev,{v},obs&&!prev.o?{o:obs}:{});}}
+          const prev=t.data.m[mk]||{},rxp=/(^|\D)\d{1,2}\/\d{1,2}(?!\d)/;let no=prev.o;if(d.repetir==='parc'&&prev.o&&rxp.test(prev.o))no=prev.o.replace(rxp,(z,a1)=>a1+mm2(PI+k)+'/'+mm2(PN));else if(obs&&!prev.o)no=obs;t.data.m[mk]=Object.assign({},prev,{v},no?{o:no}:{});}
+        if(d.repetir==='parc'&&id&&PI0){const oldEnd=ctMi(ano+'-'+mes)+(PI0.N-PI0.i),newEnd=ctMi(ym(ini+n-1));for(let a2=newEnd+1;a2<=oldEnd;a2++){const yy=Math.floor((a2-1)/12),mmk=mm2(((a2-1)%12)+1),t=getDoc(yy);const cl=Object.assign({},t.data.m[mmk]||{});delete cl.v;if(cl.o&&/(^|\D)\d{1,2}\/\d{1,2}(?!\d)/.test(cl.o))delete cl.o;t.data.m[mmk]=cl;}}}
       else if(d.repetir==='fixa'||d.repetir==='ate'){ /* sem valor: ainda assim cria a linha nos outros anos */
         const ult=d.repetir==='fixa'?Math.max(Number(ano)+1,...ctAnos().map(Number)):Number(d.fim.slice(0,4));
         for(let a=Number(ano)+1;a<=ult;a++)getDoc(a);}
-      {const om=String(d.obsMes||'').trim();if(id||om){const t0=getDoc(ano),cell=Object.assign({},t0.data.m[mes]||{});if(om)cell.o=(!id&&cell.o)?cell.o+' · '+om:om;else delete cell.o;t0.data.m[mes]=cell;}}
+      {const om=String(d.obsMes||'').trim();if((id||om)&&!(d.repetir==='parc'&&/^\d{1,2}\/\d{1,2}$/.test(om))){const t0=getDoc(ano),cell=Object.assign({},t0.data.m[mes]||{});if(om)cell.o=(!id&&cell.o)?cell.o+' · '+om:om;else delete cell.o;t0.data.m[mes]=cell;}}
       const startYM=ym(ini),oldIni=id?(c.inicio||''):'';
       let ini2=id?(c.inicio||''):'',fim2=id?(c.fim||''):'';
-      if(d.repetir==='parc'&&n>0){ini2=startYM;fim2=ym(ini+n-1);}
+      if(d.repetir==='parc'&&n>0){ini2=ym(ini-(PI-1));fim2=ym(ini+n-1);}
       else if(d.repetir==='mes'&&!id){ini2=fim2=startYM;}
       else if(d.repetir==='fixa'){ini2=oldIni&&oldIni<startYM?oldIni:startYM;fim2='';}
       else if(d.repetir==='ate'){ini2=oldIni&&oldIni<startYM?oldIni:startYM;fim2=ym(ini+n-1);}
