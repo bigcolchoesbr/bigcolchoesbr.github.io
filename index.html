@@ -2516,6 +2516,14 @@ const ctInp=(c,mm,f,w)=>{const cell=ctCell(c,mm),ano=F.ct.ano;let val,ph='0,00',
   else if(c.auto==='frete'){val=Number(ctVal(c,ano,mm))||'';cls+=' auto';tt=' title="Frete é pago na hora da entrega: fica sempre como pago." disabled';}
   else val=Number(cell.p)||'';
   return '<input class="'+cls+'" '+ty+tt+' data-ctf="'+f+'" data-row="'+esc(c.id)+'" data-mm="'+mm+'" value="'+esc(val)+'" placeholder="'+esc(ph)+'" style="width:'+w+'px"'+(CAN?'':' disabled')+'>';};
+const ctCartoes=()=>[...new Set(S.contas.map(c=>up(String(c.cartao||'').trim())).filter(Boolean))].sort();
+function ctCartBox(ano,mes){const rows=[];CT_G.forEach(([g])=>ctRowsM(ano,mes,g).forEach(c=>rows.push(c)));const M2=new Map();
+  rows.forEach(c=>{const k=up(String(c.cartao||'').trim());if(!k)return;const v=ctVal(c,ano,mes),p=ctPg(c,ano,mes);if(!(v>0))return;const o=M2.get(k)||{v:0,p:0,n:0};o.v+=v;o.p+=p;o.n++;M2.set(k,o);});
+  if(!M2.size)return '<p class="note" style="margin:0 0 12px">Dica: em cada conta, use o campo <b>"Pago com (cartão)"</b> para ver aqui quanto cada cartão pessoal tem de despesa da loja no mês.</p>';
+  const f=F.ct.card||'',L=[...M2.entries()].sort((a,b)=>b[1].v-a[1].v);
+  return '<div class="recbox"><div class="rhd"><b>Despesas da loja nos cartões · '+MESES[Number(mes)-1]+'</b>'+(f?'<button class="btn alt sm" type="button" data-ctcard="">Mostrar todas as contas</button>':'')+'</div><div class="rgrid">'
+    +L.map(([k,o])=>'<button type="button" class="rc'+(f===k?' tot':'')+'" data-ctcard="'+esc(k)+'" style="cursor:pointer;text-align:left;font:inherit;border:'+(f===k?'2px solid var(--goldtx)':'1px solid var(--line)')+'"><span class="lb">'+esc(k)+'</span><b>'+brl(o.v)+'</b><small>'+o.n+' conta'+(o.n>1?'s':'')+(o.v-o.p>0.005?' · falta '+brl(o.v-o.p):' · tudo pago')+'</small></button>').join('')
+    +'<div class="rc tot"><span class="lb">Total nos cartões</span><b>'+brl(sum(L,x=>x[1].v))+'</b><small>toque num cartão para ver só as contas dele</small></div></div></div>';}
 function vContas(sub){
   const hoje=new Date(),anos=ctAnos();
   let ano=anos.includes(sub)?sub:(F.ct.ano&&anos.includes(F.ct.ano)?F.ct.ano:(anos.includes(String(hoje.getFullYear()))?String(hoje.getFullYear()):anos[0]));
@@ -2527,6 +2535,8 @@ function vContas(sub){
   h+='<div style="margin:0 0 12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" type="button" id="ct-pdf">Gerar PDF de '+nome.toLowerCase()+'</button></div>';
   h+='<div class="grid kband">'+card('Receitas de '+nome,'<span data-ctt="rec">'+brl(R.total)+'</span>','Vendas recebidas + ajustes')+card('Despesas','<span data-ctt="desp">'+brl(T.desp)+'</span>','Fixas, variáveis, opcionais e economias')+card('Já pago','<span data-ctt="pago">'+brl(T.pago)+'</span>','')+card('Falta pagar','<span data-ctt="pagar">'+brl(T.pagar)+'</span>','')
    +'<div class="card '+(T.resta<0?'':'good')+'"><div class="lb">Resta</div><div class="v" style="color:var(--'+(T.resta<0?'bad':'ok')+')" data-ctt="resta">'+brl(T.resta)+'</div><div class="s">Saldo de '+ctPrevNome(mes).toLowerCase()+' + receitas − despesas</div></div></div>';
+  h+=ctCartBox(ano,mes);
+  if(F.ct.card)h+='<div class="zlock" style="border-style:solid"><span>Mostrando só as contas do cartão <b>'+esc(F.ct.card)+'</b>. Os totais de cima continuam sendo do mês inteiro.</span><button type="button" class="btn sm" data-ctcard="">Mostrar todas</button></div>';
   /* receitas */
   const rc=(n,v,sm,k)=>'<div class="rc"><span class="lb">'+n+'</span><b>'+brl(v)+'</b><small>'+(Number(R.adj[k])?'inclui ajuste de '+brl(R.adj[k]):sm)+'</small></div>';
   h+='<div class="recbox"><div class="rhd"><b>Saldo do mês anterior</b><button class="btn alt sm w" type="button" data-ctrec="'+mes+'">Ajustar saldo</button></div><div class="rgrid"><div class="rc'+(T.ant<0?'':' tot')+'"><span class="lb">Sobra de '+ctPrevNome(mes).toLowerCase()+'</span><b data-ctt="ant" style="color:var(--'+(T.ant<0?'bad':'goldtx')+')">'+brl(T.ant)+'</b><small>'+(T.antManual?'valor digitado à mão':'calculado: o que restou no mês anterior')+'</small></div></div></div>';
@@ -2535,10 +2545,10 @@ function vContas(sub){
    +'<div class="rc tot"><span class="lb">Total</span><b>'+brl(R.total)+'</b><small>receitas do mês</small></div></div></div>';
   /* grupos */
   CT_G.forEach(([g,gn])=>{
-    const rows=ctRowsM(ano,mes,g),s=T.g[g];
+    const rows=ctRowsM(ano,mes,g).filter(c=>!F.ct.card||up(String(c.cartao||'').trim())===F.ct.card),s=T.g[g];if(F.ct.card&&!rows.length)return;
     h+='<div class="tw" style="margin-bottom:6px"><table style="table-layout:fixed;min-width:860px"><colgroup><col><col style="width:78px"><col style="width:125px"><col style="width:125px"><col style="width:105px"><col style="width:190px"><col style="width:215px"></colgroup><thead><tr><th>'+gn+'</th><th>Venc.</th><th class="r">Despesa</th><th class="r">Pago</th><th>Situação</th><th>Obs.</th><th></th></tr></thead><tbody>'
      +'<tr style="background:var(--panel2)"><td><b>Total</b></td><td></td><td class="r"><b data-ctt="gv-'+g+'">'+brl(s.v)+'</b></td><td class="r"><b data-ctt="gp-'+g+'">'+brl(s.p)+'</b></td><td></td><td></td><td></td></tr>'
-     +(rows.length?rows.map(c=>'<tr><td>'+esc(c.nome)+(ctFin(c)==='merc'?' <span class="bd for" title="No Financeiro conta como compra de estoque, não como despesa">mercadoria</span>':ctFin(c)==='imp'?' <span class="bd pos" title="No Financeiro o imposto já é calculado nas vendas">imposto</span>':'')+(ctParc(c,ano,mes)?'<br><small style="color:var(--goldtx);font-weight:600">'+ctParc(c,ano,mes)+'</small>':'')+(c.fim?'':'')+'</td><td>'+ctInp(c,mes,'d',56)+'</td><td class="r">'+ctInp(c,mes,'v',100)+'</td><td class="r">'+ctInp(c,mes,'p',100)+'</td><td data-ctt="st-'+esc(c.id)+'">'+ctStatus(c,ano,mes)+'</td><td>'+ctInp(c,mes,'o',170)+'</td><td class="act w">'+(c.auto==='frete'?'':'<button class="btn alt sm" type="button" data-ctpay="'+esc(c.id)+'" title="Marcar como pago">Pago ✓</button> ')+'<button class="btn alt sm" type="button" data-ctedit="'+esc(c.id)+'">Editar</button> <button class="btn bad sm" type="button" data-ctdel="'+esc(c.id)+'">Excluir</button></td></tr>').join(''):(ctDvRow(ano,mes,g)?'':'<tr><td colspan="7" style="color:var(--mu)">Nada lançado neste grupo.</td></tr>'))+ctDvRow(ano,mes,g)
+     +(rows.length?rows.map(c=>'<tr><td>'+esc(c.nome)+(ctFin(c)==='merc'?' <span class="bd for" title="No Financeiro conta como compra de estoque, não como despesa">mercadoria</span>':ctFin(c)==='imp'?' <span class="bd pos" title="No Financeiro o imposto já é calculado nas vendas">imposto</span>':'')+(c.cartao?' <span class="bd non" title="Pago com">💳 '+esc(c.cartao)+'</span>':'')+(ctParc(c,ano,mes)?'<br><small style="color:var(--goldtx);font-weight:600">'+ctParc(c,ano,mes)+'</small>':'')+(c.fim?'':'')+'</td><td>'+ctInp(c,mes,'d',56)+'</td><td class="r">'+ctInp(c,mes,'v',100)+'</td><td class="r">'+ctInp(c,mes,'p',100)+'</td><td data-ctt="st-'+esc(c.id)+'">'+ctStatus(c,ano,mes)+'</td><td>'+ctInp(c,mes,'o',170)+'</td><td class="act w">'+(c.auto==='frete'?'':'<button class="btn alt sm" type="button" data-ctpay="'+esc(c.id)+'" title="Marcar como pago">Pago ✓</button> ')+'<button class="btn alt sm" type="button" data-ctedit="'+esc(c.id)+'">Editar</button> <button class="btn bad sm" type="button" data-ctdel="'+esc(c.id)+'">Excluir</button></td></tr>').join(''):(ctDvRow(ano,mes,g)?'':'<tr><td colspan="7" style="color:var(--mu)">Nada lançado neste grupo.</td></tr>'))+ctDvRow(ano,mes,g)
      +'</tbody></table></div><div class="w" style="margin:0 0 18px"><button class="btn alt sm" type="button" data-ctnew="'+g+'">+ Adicionar em '+gn.toLowerCase()+'</button></div>';
   });
   h+='<div class="tw"><table><tbody><tr><td><b>TOTAL DESPESAS</b></td><td class="r"><b data-ctt="desp2">'+brl(T.desp)+'</b></td></tr><tr><td><b>SALDO DE '+ctPrevNome(mes).toUpperCase()+'</b></td><td class="r"><b data-ctt="ant2">'+brl(T.ant)+'</b></td></tr><tr><td><b>TOTAL RECEITAS</b></td><td class="r"><b>'+brl(R.total)+'</b></td></tr><tr><td>Resultado só de '+nome.toLowerCase()+' (receitas − despesas)</td><td class="r" data-ctt="mesres">'+brl(T.mesRes)+'</td></tr><tr style="background:var(--panel2)"><td><b>RESTA</b></td><td class="r"><b style="color:var(--'+(T.resta<0?'bad':'ok')+')" data-ctt="resta2">'+brl(T.resta)+'</b></td></tr></tbody></table></div>'
@@ -2598,9 +2608,9 @@ function ctRowForm(id,grupo){
   const rep=id?[{v:'nao',l:'Não alterar valores'},{v:'mes',l:'Só em '+mn},{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'parc',l:'Parcelado: digito quantas parcelas e o sistema calcula o último mês'}]
              :[{v:'parc',l:'Parcelado: digito quantas parcelas e o sistema calcula o último mês'},{v:'fixa',l:'Todo mês, de '+mn+' em diante (sem data para acabar)'},{v:'ate',l:'Todo mês, de '+mn+' até o último mês escolhido'},{v:'mes',l:'Só em '+mn+' (1 vez)'},{v:'nao',l:'Não preencher valores'}];
   const defRep=id?'nao':((grupo||c.grupo)==='fixa'?'fixa':'mes');
-  formDlg({lock:!!id,title:id?'Editar conta':'Nova conta',fields:[{k:'nome',label:'Descrição',req:1,cls:'full'},{k:'grupo',label:'Grupo',type:'select',opts:CT_G.map(x=>({v:x[0],l:x[1]}))},{k:'venc',label:'Dia do vencimento (padrão)',type:'number',step:'1'},{k:'valor',label:'Valor de cada mês/parcela (R$)',type:'number',step:'0.01'},{k:'repetir',label:'Repetição',type:'select',opts:rep,cls:'full'},{k:'parcelas',label:'Total de parcelas',type:'number',step:'1'},{k:'parcIni',label:'Parcela de '+mn+' é a nº',type:'number',step:'1'},{k:'fim',label:'Último mês',type:'month'},{k:'obsMes',label:'Observação de '+mn,cls:'full'},{k:'fin',label:'Tipo no Financeiro',type:'select',cls:'full',opts:CT_FIN.map(x=>({v:x[0],l:x[1]}))},{k:'seg',label:'Pago no mês seguinte ao de referência (ex.: mensalidade paga dia 10 do mês seguinte)',type:'checkbox',cls:'full'}],
-    values:Object.assign({},c,{obsMes:id?(ctCell(c,mes).o||''):'',valor:id?(Number(ctCell(c,mes).v)||''):'',repetir:defRep,parcelas:2,parcIni:1,seg:!!c.seg,fim:c.fim||'',fin:id?ctFin(c)==='frete'?'':ctFin(c):''}),
-    mount:dl=>{const f=$('#frm',dl),r=f.elements.repetir,lp=f.elements.parcelas.closest('label'),lf=f.elements.fim.closest('label');
+  formDlg({lock:!!id,title:id?'Editar conta':'Nova conta',fields:[{k:'nome',label:'Descrição',req:1,cls:'full'},{k:'grupo',label:'Grupo',type:'select',opts:CT_G.map(x=>({v:x[0],l:x[1]}))},{k:'venc',label:'Dia do vencimento (padrão)',type:'number',step:'1'},{k:'valor',label:'Valor de cada mês/parcela (R$)',type:'number',step:'0.01'},{k:'repetir',label:'Repetição',type:'select',opts:rep,cls:'full'},{k:'parcelas',label:'Total de parcelas',type:'number',step:'1'},{k:'parcIni',label:'Parcela de '+mn+' é a nº',type:'number',step:'1'},{k:'fim',label:'Último mês',type:'month'},{k:'cartao',label:'Pago com (cartão) · opcional'},{k:'obsMes',label:'Observação de '+mn,cls:'full'},{k:'fin',label:'Tipo no Financeiro',type:'select',cls:'full',opts:CT_FIN.map(x=>({v:x[0],l:x[1]}))},{k:'seg',label:'Pago no mês seguinte ao de referência (ex.: mensalidade paga dia 10 do mês seguinte)',type:'checkbox',cls:'full'}],
+    values:Object.assign({},c,{cartao:c.cartao||'',obsMes:id?(ctCell(c,mes).o||''):'',valor:id?(Number(ctCell(c,mes).v)||''):'',repetir:defRep,parcelas:2,parcIni:1,seg:!!c.seg,fim:c.fim||'',fin:id?ctFin(c)==='frete'?'':ctFin(c):''}),
+    mount:dl=>{const f=$('#frm',dl),r=f.elements.repetir;{let dlc=document.getElementById('dl-card');if(!dlc){dlc=document.createElement('datalist');dlc.id='dl-card';document.body.appendChild(dlc);}dlc.innerHTML=ctCartoes().map(x=>'<option value="'+esc(x)+'"></option>').join('');f.elements.cartao.setAttribute('list','dl-card');f.elements.cartao.placeholder='ex.: AMEX, C6, ITAÚ';}const lp=f.elements.parcelas.closest('label'),lf=f.elements.fim.closest('label');
       const li=f.elements.parcIni.closest('label'),info=document.createElement('p');info.className='note full';info.style.gridColumn='1/-1';li.after(info);
       const calc=()=>{const N=Math.max(1,Math.round(Number(f.elements.parcelas.value)||1)),I=Math.min(N,Math.max(1,Math.round(Number(f.elements.parcIni.value)||1))),q=N-I+1,st=Number(mes)+(f.elements.seg&&f.elements.seg.checked?1:0),e=st+q-1,ea=Number(ano)+Math.floor((e-1)/12),em=((e-1)%12)+1,v=Number(f.elements.valor.value)||0;
         info.innerHTML='Vai lançar <b>'+q+' parcela'+(q>1?'s':'')+'</b> ('+I+'/'+N+' até '+N+'/'+N+'), de <b>'+MESES[((st-1)%12)]+'</b> até <b>'+MESES[em-1]+' de '+ea+'</b>'+(v?' · total '+brl(v*q):'')+'.';};
@@ -2645,7 +2655,7 @@ function ctRowForm(id,grupo){
         const rows=ctRows(a,d.grupo);
         const same=id&&String(a)===String(ano)&&c.grupo===d.grupo;
         const ord=same?(c.ord||0):(rows.length?Math.max(...rows.map(r=>r.ord||0))+1:1);
-        const o=Object.assign({},t.data,{ano:String(a),grupo:d.grupo,nome,ord:t.data.ord&&same?t.data.ord:ord,seg:!!d.seg,auto:t.data.auto||'',fin:d.fin||'',inicio:ini2,fim:fim2});
+        const o=Object.assign({},t.data,{ano:String(a),grupo:d.grupo,nome,ord:t.data.ord&&same?t.data.ord:ord,seg:!!d.seg,auto:t.data.auto||'',fin:d.fin||'',inicio:ini2,fim:fim2,cartao:up(String(d.cartao||'').trim())});
         if(String(a)===String(ano)||o.venc===''||o.venc==null)o.venc=d.venc===''||d.venc==null?'':Number(d.venc);
         if(!(await save('contas',t.id,o)))return false;}
       for(const x of S.contas.filter(x=>x.nome===nome&&x.grupo===d.grupo&&![...docs.values()].some(t=>t.id===x.id)&&(x.fin||'')!==(d.fin||''))){const xo=Object.assign({},x);delete xo.id;xo.fin=d.fin||'';await save('contas',x.id,xo);}
@@ -3228,7 +3238,7 @@ function render(){
 }
 /* Cadeado nos campos que salvam direto na página (contas do mês, planilhas do Financeiro, configurações, base de cada colchão…). */
 const ZUN=new Set();
-const ZL=[{q:'#ig'},{q:'#dre-sheet'},{q:'form#mult'},{q:'form#pst'},{q:'form#psb'},{q:'form#pp'},{q:'form#pf'},{q:'form#dvc'},{i:'[data-ctf]'},{i:'[data-bpar]'},{i:'[data-drev]'},{i:'#logo-file',b:1}];
+const ZL=[{q:'#ig'},{q:'#dre-sheet'},{q:'form#mult'},{q:'form#pst'},{q:'form#psb'},{q:'form#pp'},{q:'form#pf'},{q:'form#dvc'},{i:'[data-ctf]',b:1},{i:'[data-bpar]'},{i:'[data-drev]'},{i:'#logo-file',b:1}];
 function zoneLocks(){const r=route(),base=r.r+'/'+(r.s||'');const seen=new Set();
   ZL.forEach((z,zi)=>{const MM=$("#main");let C=z.q?[...MM.querySelectorAll(z.q)]:[...new Set([...MM.querySelectorAll(z.i)].map(e=>e.closest('.tw,form,.card,.sec')||e.parentNode))];
     C.forEach((c,n)=>{if(seen.has(c))return;seen.add(c);const k=base+'|'+zi+'|'+n;if(ZUN.has(k))return;
@@ -3272,6 +3282,7 @@ M.addEventListener('click',async e=>{
   if(t.id==='k-pdfall'){kitPdf(kitOrd().map(k=>k.id));return;}
   if(t.id==='k-org'){kitOrganizar();return;}
   if(D.kmv){const b=t.closest('[data-kmv]');if(b)b.disabled=true;kitMover(D.kid,D.kmv);return;}
+  if(D.ctcard!==undefined){F.ct.card=F.ct.card===D.ctcard?'':D.ctcard;render();return;}
   if(D.alr){alrDlg(D.alr);return;}
   if(D.projdias){projDiasDlg();return;}
   if(D.kmed){const [kid,l]=D.kmed.split('|');F.kmed=F.kmed||{};F.kmed[kid]=Number(l);render();return;}
