@@ -720,7 +720,9 @@ const medida=p=>(p&&p.larg!=null&&p.comp!=null)?m2(p.larg)+' x '+m2(p.comp)+(p.a
 let tt;
 function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>{t.style.display='none'},bad?6000:2500);}
 const clean=o=>{const r=Object.assign({},o);delete r.id;return r;};
-async function save(col,id,data){if(data&&(col==='produtos'||col==='avulsos')&&data.nome!=null)data=Object.assign({},data,{nome:up(String(data.nome).trim())});if(data&&(col==='vendas'||col==='estlog')&&data.produto!=null)data=Object.assign({},data,{produto:up(data.produto)});if(data&&col==='pedidos'&&Array.isArray(data.itens))data=Object.assign({},data,{itens:data.itens.map(i=>i&&i.nome!=null?Object.assign({},i,{nome:up(i.nome)}):i)});try{await db.doc(col+'/'+id).set(clean(data));if(col==='pedidos'||col==='splitped'||col==='split')splitAutoSoon();return true;}catch(e){toast('Não foi possível salvar: '+((e&&(e.message||e.code))||'erro'),true);return false;}}
+function prodDup(id,d){const n=x=>up(String(x||'').trim()).normalize('NFD').replace(/[\u0300-\u036f]/g,''),dim=x=>[x.larg,x.comp,x.alt].map(v=>Number(v)||0).join('x'),cod=String(d.codigo||'').trim();
+  return S.produtos.find(p=>p.id!==id&&((cod&&String(p.codigo||'').trim()===cod)||(n(p.nome)===n(d.nome)&&dim(p)===dim(d))));}
+async function save(col,id,data){if(col==='produtos'&&data&&data.nome!=null){const od=byId('produtos',id),ky=x=>[up(String(x.nome||'').trim()),Number(x.larg)||0,Number(x.comp)||0,Number(x.alt)||0,String(x.codigo||'').trim()].join('|'),dp=(!od||ky(od)!==ky(data))?prodDup(id,data):null;if(dp){toast('Já existe esse produto cadastrado: '+up(dp.nome)+' '+medida(dp)+(dp.codigo?' (cód. '+dp.codigo+')':'')+'. Use o cadastro que já existe.',true);return false;}}if(data&&(col==='produtos'||col==='avulsos')&&data.nome!=null)data=Object.assign({},data,{nome:up(String(data.nome).trim())});if(data&&(col==='vendas'||col==='estlog')&&data.produto!=null)data=Object.assign({},data,{produto:up(data.produto)});if(data&&col==='pedidos'&&Array.isArray(data.itens))data=Object.assign({},data,{itens:data.itens.map(i=>i&&i.nome!=null?Object.assign({},i,{nome:up(i.nome)}):i)});try{await db.doc(col+'/'+id).set(clean(data));if(col==='pedidos'||col==='splitped'||col==='split')splitAutoSoon();if(col==='pedidos')custoRealSoon();return true;}catch(e){toast('Não foi possível salvar: '+((e&&(e.message||e.code))||'erro'),true);return false;}}
 async function del(col,id){try{await db.doc(col+'/'+id).delete();if(col==='pedidos'||col==='splitped'||col==='split')splitAutoSoon();return true;}catch(e){toast('Não foi possível excluir: '+((e&&(e.message||e.code))||'erro'),true);return false;}}
 
 function openDlg(html,mount){$('#dlg').innerHTML=html;$('#ov').classList.add('open');if(mount)mount($('#dlg'));fmtNums($('#dlg'));}
@@ -1935,6 +1937,14 @@ function custoEstimativas(){
       out.push({p:sb,base,est,pct:pctv,ev,ate,ult});});});
   return out.sort((a,b)=>prodSort(a.p,b.p));
 }
+/* Pedido fechado com o fornecedor vale mais que estimativa: chegou pedido depois da estimativa, o custo passa a ser o do pedido */
+let CRS_T=null,CRS_RUN=false;
+function custoRealSoon(){clearTimeout(CRS_T);CRS_T=setTimeout(custoRealSync,700);}
+async function custoRealSync(){if(CRS_RUN||!CAN)return;CRS_RUN=true;try{let n=0;
+  for(const p of S.produtos.filter(x=>x.custoEst)){const h=custoHist(p.id),l=h[h.length-1];if(!l||!(l.liq>0)||l.data<=(p.custoEst.ult||''))continue;
+    const o=Object.assign({},p);delete o.id;const hist=Array.isArray(p.custoHist)?p.custoHist.slice():[];hist.push({data:today(),de:Number(p.custo)||0,para:l.liq,origem:'Pedido '+l.num+' (preço real no lugar do '+(p.custoEst.real?'preço avulso':'estimado')+')'});
+    o.custo=l.liq;o.custoHist=hist.slice(-30);delete o.custoEst;if(await save('produtos',p.id,o))n++;}
+  if(n)toast(n+' custo(s) trocado(s) pelo preço real do pedido.');}finally{CRS_RUN=false;}}
 function custoPorTipo(){
   /* aumentos vistos: cada produto comprado de novo (compra anterior → última) */
   const ev=[];S.produtos.forEach(p=>{const h=custoHist(p.id);if(h.length<2)return;const a=h[h.length-2],b=h[h.length-1];if(!(a.liq>0)||b.data===a.data)return;ev.push({p,cat:prodCat(p),r:b.liq/a.liq,de:a.data,data:b.data});});
@@ -3501,7 +3511,7 @@ drawMenu();
   if(!CAN)document.body.classList.add('ro');
   $('#who').textContent=(ME||'Usuário')+(CAN?' · edita':' · só leitura');
   const names=COLS.concat(['estlog']),seen=new Set();
-  const first=c=>{if(seen.has(c))return false;seen.add(c);if(seen.size===names.length){render();setTimeout(splitAutoSync,1500);}return true;};
+  const first=c=>{if(seen.has(c))return false;seen.add(c);if(seen.size===names.length){render();setTimeout(splitAutoSync,1500);setTimeout(custoRealSync,2500);}return true;};
   names.forEach(c=>{db.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(c==='produtos'||c==='avulsos')S[c].forEach(x=>{if(x.nome!=null)x.nome=up(x.nome);});else if(c==='vendas'||c==='estlog')S[c].forEach(x=>{if(x.produto!=null)x.produto=up(x.produto);});else if(c==='pedidos')S[c].forEach(x=>(x.itens||[]).forEach(i=>{if(i.nome!=null)i.nome=up(i.nome);}));if(!first(c)&&seen.size===names.length)later();},err=>{console.error(c,err);first(c);});});
 })();
 
