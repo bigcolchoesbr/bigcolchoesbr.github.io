@@ -1918,7 +1918,7 @@ function chegadaDlg(id){
       let esp=[];try{const A=estAnalise();A.rows.forEach(r=>r.cheg.filter(c=>c.P.id===P.id).forEach(c=>{const veio=(rec.find(y=>y.produtoId===r.p.id)||{}).qtd||0;let resta=veio;c.cli.forEach(x=>{if(resta<=0)return;const t=Math.min(resta,x.q);resta-=t;if(!esp.some(e=>e.v.id===x.v.id))esp.push({v:x.v,q:Number(x.v.qtd)||t});});}));}catch(e){console.error(e);}
       for(const r of rec){if(await estMov(r.produtoId,r.qtd,'Chegada do pedido '+P.numero+' ('+dte(dt)+')')==null){toast('Falha ao lançar no estoque.',true);return;}}
       const falt=its.filter(x=>{const r=rec.find(y=>y.produtoId===(x.p||{}).id);return !r||r.qtd<x.i.qtd;}).map(x=>{const r=rec.find(y=>y.produtoId===(x.p||{}).id);return up(x.i.nome)+' '+medida(x.i)+': faltou '+(x.i.qtd-((r||{}).qtd||0));});
-      const NP=Object.assign({},P);delete NP.id;NP.chegada={data:dt,obs,itens:rec,faltou:falt};if($('#ch-ent',d).checked){NP.status='Entregue';NP.entregue=dt;}
+      const NP=Object.assign({},P);delete NP.id;NP.chegada={data:dt,obs,itens:rec,faltou:falt};{const g=Object.assign({},NP.pg||{});if((g.forma==='duplicata'||g.forma==='pos15')&&!g.aceite){g.aceite=dt;g.aceiteAuto=true;NP.pg=g;}} /* aceite = dia em que o pedido chegou */if($('#ch-ent',d).checked){NP.status='Entregue';NP.entregue=dt;}
       if(await save('pedidos',id,NP)){toast('Chegada registrada: '+nbr(sum(rec,r=>r.qtd),0)+' peças no estoque.');closeDlg();
         esp.forEach(x=>x.txt='Aguardava a fábrica (pedido '+P.numero+'). Chegou em '+dte(dt)+' e foi entregue em '+dte(today())+'.');
         if(esp.length)setTimeout(()=>entregasDlg(esp,'Clientes esperando por este pedido','Estas vendas estavam aguardando o pedido <b>'+esc(P.numero)+'</b>. Marque quem já levou.'),400);}};});
@@ -2186,7 +2186,7 @@ function pedidoEditor(id){
     {const ub=$('#pe-undo',d);if(ub)ub.onclick=async()=>{const C=P.chegada||{},L=(C.itens||[]).filter(x=>Number(x.qtd)>0);
       if(!(await confirmDlg('Desfazer a chegada do pedido <b>'+esc(P.numero)+'</b>? '+(L.length?'Sai do estoque: '+L.map(x=>{const pp=byId('produtos',x.produtoId);return nbr(x.qtd,0)+'× '+esc(pp?prodLabel(pp):x.produtoId);}).join(', ')+'. ':'')+'O pedido volta para <b>Programado</b>.','Desfazer chegada')))return;
       for(const x of L){if(await estMov(x.produtoId,-Number(x.qtd),'Desfeita a chegada do pedido '+P.numero+' (marcada por engano)')==null){toast('Falha ao tirar do estoque.',true);return;}}
-      const NP=Object.assign({},old||P);delete NP.id;delete NP.chegada;delete NP.entregue;if(stEntregue(NP.status)||NP.status==='Entregue')NP.status='Programado';
+      const NP=Object.assign({},old||P);delete NP.id;delete NP.chegada;delete NP.entregue;if(NP.pg&&NP.pg.aceiteAuto){NP.pg=Object.assign({},NP.pg);NP.pg.aceite='';delete NP.pg.aceiteAuto;}if(stEntregue(NP.status)||NP.status==='Entregue')NP.status='Programado';
       if(await save('pedidos',id,NP)){toast('Chegada desfeita. Pedido voltou para Programado.');closeDlg();}};}
     {const cb=$('#pe-cheg',d);if(cb)cb.onclick=async()=>{keep();if(P.itens.length)P.total=sum(P.itens,i=>i.qtd*i.preco);if(await save('pedidos',id,P)){closeDlg();setTimeout(()=>chegadaDlg(id),50);}};}
     {const nb=$('#pe-novo',d);if(nb)nb.onclick=()=>{keep();const v=$('#pe-busca',d).value.trim();novoP=/^\d{6,}$/.test(v)?{codigo:v}:{nome:up(v)};draw(d);const f=$(novoP.codigo?'#np-nome':'#np-cod',d);if(f)f.focus();};}
