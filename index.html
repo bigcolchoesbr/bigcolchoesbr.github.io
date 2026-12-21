@@ -2498,7 +2498,7 @@ function applyLoja(){
 function resizeLogo(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=Math.min(260,im.width),h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let u=c.toDataURL('image/webp',.85);if(!u.startsWith('data:image/webp'))u=c.toDataURL('image/png');res(u);};im.onerror=rej;im.src=r.result;};r.onerror=rej;r.readAsDataURL(file);});}
 
 /* ===== CONTAS A PAGAR ===== */
-const CT_G=[['fixa','Despesas fixas'],['var','Despesas variáveis'],['opc','Despesas opcionais'],['eco','Economias']];
+const CT_G=[['fixa','Despesas fixas'],['var','Despesas variáveis'],['ped','Pedidos (dívidas de mercadoria)'],['opc','Despesas opcionais'],['eco','Economias']];
 const mm2=i=>String(i).padStart(2,'0');
 F.ct={ano:'',mes:mm2(new Date().getMonth()+1)};
 const ctAnos=()=>[...new Set(S.contas.map(c=>String(c.ano)).concat(['2026','2027']))].sort();
@@ -2729,7 +2729,7 @@ function ctRowForm(id,grupo){
       const upd=()=>{const pc=r.value==='parc';lp.style.display=pc?'':'none';li.style.display=pc?'':'none';info.style.display=pc?'':'none';lf.style.display=r.value==='ate'?'':'none';if(pc)calc();};
       ['parcelas','parcIni','valor'].forEach(k=>f.elements[k].addEventListener('input',calc));if(f.elements.seg)f.elements.seg.addEventListener('change',calc);
       r.addEventListener('change',upd);upd();},
-    onSave:async d=>{
+    onSave:async d=>{if(d.grupo==='ped')d.fin='merc';else if(d.fin==='merc'&&d.grupo!=='eco')d.grupo='ped'; /* dívida de pedido fica sempre no grupo Pedidos */
       const v=Number(d.valor)||0,nome=d.nome.trim().toUpperCase(),docs=new Map();
       const base=Object.assign({},c);delete base.id;
       const getDoc=(a)=>{const key=String(a);if(docs.has(key))return docs.get(key);let t;
