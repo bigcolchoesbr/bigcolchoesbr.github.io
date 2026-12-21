@@ -1498,6 +1498,23 @@ async function excluirVenda(items){
   const done=new Set();
   for(const v of items){const sid='sv_'+(v.vid||v.id);if(!done.has(sid)){done.add(sid);if(byId('split',sid))await del('split',sid);for(const g of splitGemeos(v.vid||v.id,sid,v.cliente,[v.data]))await del('split',g.id);}await restauraBaixa(v);await del('vendas',v.id);}
 }
+/* Por que a margem muda: custo gravado na venda x custo de hoje, com o histórico do custo desde a venda */
+function vendaCustoExplica(it){
+  const L=it.filter(v=>!v.brinde&&Number(v.qtd)>0).map(v=>{const p=byId('produtos',v.produtoId)||byId('produtos',v.baixaProd);if(!p)return null;
+    const cu=Number(v.custo)||0,ch=Number(p.custo)||0,H=(Array.isArray(p.custoHist)?p.custoHist:[]).filter(h=>h&&h.data),
+      ant=H.filter(h=>h.data<=v.data).pop(),dep=H.filter(h=>h.data>v.data),
+      orig=ant?ant.origem:(custoHist(p.id).filter(h=>h.data<=v.data).map(h=>'Pedido '+h.num).pop()||'custo do cadastro');
+    const q=Number(v.qtd)||1,c=calc(v);
+    return {v,p,cu,ch,dep,orig,q,c,lucroHoje:c.margem-(ch-cu)*q};}).filter(Boolean);
+  if(!L.length)return '';
+  const mud=L.filter(x=>Math.abs(x.ch-x.cu)>0.5);
+  return '<h3 style="margin-top:14px">Custo usado na margem</h3><p class="note" style="margin:0 0 6px">A margem desta venda usa o custo que o produto tinha no dia da venda ('+esc(dte(it[0].data))+'). Se o custo mudou depois, a diferença aparece abaixo.</p>'
+   +'<div class="tw"><table><thead><tr><th>Produto</th><th class="r">Custo na venda</th><th class="r">Custo hoje</th><th>O que mudou depois da venda</th><th class="r">Lucro se vendesse hoje pelo mesmo preço</th></tr></thead><tbody>'
+   +L.map(x=>{const dif=x.ch-x.cu,pc=x.cu?dif/x.cu:0,m=Math.abs(dif)>0.5,tv=Number(x.v.total)||0;
+     return '<tr><td>'+esc(up(x.v.produto))+'<br><small style="color:var(--mu)">'+esc(medida(x.p))+'</small></td><td class="r">'+brl(x.cu)+'<br><small style="color:var(--mu)">'+esc(x.orig)+'</small></td><td class="r">'+brl(x.ch)+(m?'<br><small style="color:'+(dif>0?'var(--bad)':'var(--ok)')+'">'+(dif>0?'+':'')+nbr(pc*100,1)+'%</small>':'')+'</td><td>'
+      +(m?(x.dep.length?x.dep.map(h=>'<small>'+esc(dte(h.data))+': '+brl(h.de)+' → '+brl(h.para)+' · '+esc(h.origem||'')+'</small>').join('<br>'):'<small>custo alterado no cadastro</small>'):'<small style="color:var(--mu)">sem mudança</small>')
+      +'</td><td class="r">'+(m?brl(x.lucroHoje)+'<br><small style="color:var(--mu)">'+pct(tv?x.lucroHoje/tv:0)+' · nesta venda foi '+pct(tv?x.c.margem/tv:0)+'</small>':'<small style="color:var(--mu)">igual</small>')+'</td></tr>';}).join('')
+   +'</tbody></table></div>'+(mud.length?'<p class="note" style="margin-top:6px">Por isso vendas do mesmo produto em meses diferentes mostram margens diferentes: o custo de compra mudou entre uma e outra.</p>':'');}
 function vendaDetalhe(data,cliente){
   const it=S.vendas.filter(v=>v.data===data&&v.cliente===cliente);
   if(!it.length){closeDlg();return;}
@@ -1506,6 +1523,7 @@ function vendaDetalhe(data,cliente){
    +'<div><span>Custo dos produtos</span><b>'+brl(G.custo)+'</b></div>'+(it.some(v=>v.brinde)?'<div><span>· dos quais brindes</span><b>'+brl(sum(it.filter(v=>v.brinde),v=>calc(v).custoT))+'</b></div>':'')+'<div><span>Taxas da maquininha</span><b>'+brl(G.taxa)+'</b></div><div><span>Frete</span><b>'+brl(G.frete)+'</b></div>'+(G.outros?'<div><span>Outros custos</span><b>'+brl(G.outros)+'</b></div>':'')
    +'<div class="lu '+(G.margem<0?'neg':'pos')+'"><span>Lucro · '+pct(G.total?G.margem/G.total:0)+'</span><b>'+brl(G.margem)+'</b></div></div></div>'
    +'<h3>Produtos</h3>'+tbl([{h:'Produto',f:r=>{const md=medV(r);return esc(up(r.produto))+(r.brinde?' <span class="bd brd">🎁 Brinde</span>':'')+(md?'<br><small style="color:var(--mu)">'+esc(md)+'</small>':'');}},{h:'Qtd',r:1,f:r=>nbr(r.qtd,0)},{h:'Preço unit.',r:1,f:r=>r.brinde?'<small style="color:var(--mu)">brinde</small>':brl((Number(r.total)||0)/(Number(r.qtd)||1))},{h:'Situação',f:r=>r.sit?dot(sitNome(r.sit),r.sit==='estoque'?'ok':'warn'):'—'},{h:'Total',r:1,f:r=>brl(r.total)},{h:'Custo',r:1,f:r=>brl(calc(r).custoT)},{h:'Lucro',r:1,f:r=>brl(calc(r).margem)}],it)
+   +vendaCustoExplica(it)
    +'<h3 style="margin-top:14px">Pagamento</h3>'+tbl([{h:'Forma',f:r=>esc(r.forma?pagLabel(r):(r.legacy?'':'')+pagLabel(Object.assign({forma:'credito'},r)))},{h:'Valor',r:1,f:r=>brl(r.valor)},{h:'Taxa',r:1,f:r=>r.forma?nbr(r.taxaPct!=null?r.taxaPct:taxaPct(r))+'%':'—'}],pg.map((p,i)=>Object.assign({id:String(i)},p)))
    +'<p class="note" style="margin-top:12px">'+(it.find(v=>v.obs)?'<b>Observações:</b> '+esc(it.find(v=>v.obs).obs):'')+'</p>'
    +'<div class="foot"><button class="btn bad w" type="button" data-xall style="margin-right:auto">Excluir venda completa</button><button class="btn alt" type="button" data-asnew>Abrir assistência</button><button class="btn alt w" type="button" data-edit>Editar venda</button><button class="btn" type="button" data-close>Fechar</button></div>',d=>{
