@@ -709,8 +709,9 @@ const pdfT=x=>stripH(x).replace(/\u2212/g,'-').replace(/\u25B2/g,'+').replace(/\
 const wrapTxt=(x,n)=>{const w=String(x).split(/\s+/),o=[];let l='';w.forEach(y=>{if((l+' '+y).trim().length>n){if(l)o.push(l);l=y;}else l=(l+' '+y).trim();});if(l)o.push(l);return o;};
 const loja=()=>Object.assign({nome:'Big Colchões'},byId('cfg','loja')||{});
 // Preço comercial: final 9. Unidade 5 a 9 sobe para o 9 (526→529); 0 a 4 desce para o 9 de antes (521→519).
+/* preço comercial termina em 9 (521→519, 526→529). Se cartão/à vista/tabela caírem no mesmo valor (produto barato), sobe para o próximo final 9 */
 const pc9=v=>{v=Number(v)||0;if(v<=0)return 0;const n=Math.round(v);if(n<10)return n;const u=n%10;return u>=5?n-u+9:n-u-1;};
-const prices=c=>{const m=cfg();return{tabela:pc9(c*m.tabela),cartao:pc9(c*m.cartao),avista:pc9(c*m.avista)}};
+const prices=c=>{const m=cfg(),av=pc9(c*m.avista);let ca=pc9(c*m.cartao),ta=pc9(c*m.tabela);if(av>=10&&ca<=av)ca=av+10;if(ca>=10&&ta<=ca)ta=ca+10;return{tabela:ta,cartao:ca,avista:av}};
 String.prototype.lcx=function(){return this.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');};
 const mqName=id=>(byId('maquininhas',id)||{}).nome||id||'—';
 const isSplit=id=>!!(byId('maquininhas',id)||{}).split;
