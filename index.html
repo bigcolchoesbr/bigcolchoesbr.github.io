@@ -733,8 +733,8 @@ html[data-pal] ::selection{background:color-mix(in srgb,var(--gold1) 30.0%,trans
 html[data-pal] #shell{grid-template-columns:232px minmax(0,1fr);background:transparent}
 html[data-pal] #shell>div{background:var(--canvas);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);margin:10px 10px 10px 0;border-radius:22px;box-shadow:inset 0 0 0 .5px var(--gb),0 0 0 .5px rgba(16,24,20,.08),0 10px 40px rgba(16,24,20,.06);min-height:calc(100vh - 20px)}
 html[data-pal] #side{background:transparent;border-right:0;padding:14px 10px 12px 12px;height:100vh}
-html[data-pal] #side .logo{flex-direction:row;align-items:center;text-align:left;gap:10px;padding:4px 8px 16px;border-bottom:0;margin-bottom:4px}
-html[data-pal] #side .logo img{width:46px;height:46px;object-fit:contain;border-radius:10px;background:var(--glass2);box-shadow:inset 0 0 0 .5px var(--gb),0 2px 8px rgba(16,24,20,.08);padding:3px}
+html[data-pal] #side .logo{flex-direction:column;align-items:center;text-align:center;gap:8px;padding:6px 8px 18px;border-bottom:0;margin-bottom:6px}
+html[data-pal] #side .logo img{width:100%;max-width:190px;height:auto;max-height:none;object-fit:contain;border-radius:22px;background:var(--glass2);box-shadow:inset 0 0 0 .5px var(--gb),0 0 0 .5px rgba(16,24,20,.07),0 6px 20px rgba(16,24,20,.08);padding:8px 10px}
 html[data-pal] #side .logo b{font-family:var(--fd);font-weight:600;font-size:14.5px;letter-spacing:-.02em;color:var(--tx)}
 html[data-pal] #side .logo span{font-size:11px;letter-spacing:0;text-transform:none;color:var(--mu);margin-top:1px}
 html[data-pal] #side .nav{display:flex;flex-direction:column;gap:2px}
@@ -1011,7 +1011,7 @@ html[data-pal] #toast.bad{background:rgba(194,65,47,.88)}
   html[data-pal] #side{background:var(--glass2);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);box-shadow:0 0 50px rgba(16,24,20,.2);padding-top:max(14px,env(safe-area-inset-top,0px));border-radius:0 24px 24px 0}
   html[data-pal] #top{background:var(--glass2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:.5px solid var(--line);box-shadow:none}
   html[data-pal] #top b{color:var(--tx);font-family:var(--fd);font-weight:600;letter-spacing:-.02em;font-size:16px}
-  html[data-pal] #top-logo{height:30px!important}
+  html[data-pal] #top-logo{height:40px!important}
   html[data-pal] #main{padding:18px max(14px,env(safe-area-inset-left,0px)) 64px}
   html[data-pal] #main>h1{font-size:24px}
   html[data-pal] .hero .big{font-size:38px}
