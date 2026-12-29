@@ -106,15 +106,15 @@
   function dre(D, ym) {
     const C = cfg(D), V = vendasMes(D, ym), E = V.map(v => itemEco(D, C, v)), K = custosMes(D, ym);
     const o = { ym, fat: sum(E, e => e.fat), imp: sum(E, e => e.imp), tx: sum(E, e => e.tx), com: sum(E, e => e.com), cmv: sum(E, e => e.cmv), fr: sum(E, e => e.fr), ou: sum(E, e => e.ou) };
-    o.mc = o.fat - o.imp - o.tx - o.com - o.cmv;                 // margem de contribuição
-    o.var = K.var + o.fr + o.ou; o.fixa = K.fixa;
+    o.mc = o.fat - o.imp - o.tx - o.com - o.cmv - o.fr - o.ou;   // margem de contribuição (mesma conta do Financeiro do sistema atual)
+    o.var = K.var; o.fixa = K.fixa;
     o.lop = o.mc - o.var - o.fixa;                               // lucro líquido operacional
     o.pro = K.opc; o.res = o.lop - o.pro;                        // pró-labore à parte
     o.mcP = o.fat ? o.mc / o.fat : 0; o.lopP = o.fat ? o.lop / o.fat : 0; o.linhas = K.linhas;
     o.cascata = [
       { k: 'Faturamento', v: o.fat, t: 'tot' }, { k: 'Imposto (Simples)', v: -o.imp }, { k: 'Taxas de cartão', v: -o.tx },
-      ...(o.com ? [{ k: 'Comissão', v: -o.com }] : []), { k: 'CMV Ortobom', v: -o.cmv }, { k: 'Margem de contribuição', v: o.mc, t: 'sub' },
-      { k: 'Frete e variáveis', v: -o.var }, { k: 'Custos fixos', v: -o.fixa }, { k: 'Lucro operacional', v: o.lop, t: 'tot' }];
+      ...(o.com ? [{ k: 'Comissão', v: -o.com }] : []), { k: 'CMV Ortobom', v: -o.cmv }, ...(o.fr + o.ou ? [{ k: 'Frete das vendas', v: -(o.fr + o.ou) }] : []), { k: 'Margem de contribuição', v: o.mc, t: 'sub' },
+      { k: 'Despesas variáveis', v: -o.var }, { k: 'Custos fixos', v: -o.fixa }, { k: 'Lucro operacional', v: o.lop, t: 'tot' }];
     return o;
   }
 
@@ -124,12 +124,15 @@
     const pass = ym < t.slice(0, 7) ? Dl.tot : ym > t.slice(0, 7) ? 0 : Math.min(Dl.L.filter(k => k <= t).length, Dl.tot);
     // usa a margem de contribuição do mês; se o mês ainda não tem venda, usa a do mês anterior
     let mcP = d.mcP; if (!d.fat) mcP = dre(D, prevYM(ym)).mcP;
-    const fixos = d.fixa + (d.var - d.fr - d.ou) + d.pro;         // o que precisa ser pago no mês
+    const fixos = d.fixa + d.var + d.pro;         // o que precisa ser pago no mês
     const pe = mcP > 0 ? fixos / mcP : null;                       // faturamento de equilíbrio
     const med = pass ? d.fat / pass : 0, proj = pass ? med * Dl.tot : 0;
-    const diaPE = pe != null && med > 0 ? Math.ceil(pe / med) : null; // em qual dia de loja aberta empata
-    const frou = d.fr + d.ou, projLop = pass ? proj * mcP - (d.var - frou) - d.fixa - (d.fat ? frou * proj / d.fat : 0) : d.lop;
-    return { pe, projLop, fixos, mcP, pass, tot: Dl.tot, falta: Math.max(0, Dl.tot - pass), med, proj, projLucro: proj * mcP - fixos, fat: d.fat, pct: pe ? d.fat / pe : null, diaPE, atingiu: pe != null && d.fat >= pe };
+    let diaPE = null, diaPEreal = false;                      // dia do mês em que empata
+    if (pe != null) { let acc = 0; const V = vendasMes(D, ym).slice().sort((x, y) => String(x.data) < String(y.data) ? -1 : 1);
+      for (const v of V) { acc += N(v.total); if (acc >= pe) { diaPE = +String(v.data).slice(8, 10); diaPEreal = true; break; } }
+      if (!diaPEreal && med > 0) { const k = Math.ceil(pe / med) - 1; diaPE = Dl.L[k] ? +Dl.L[k].slice(8, 10) : null; } }
+    const projLop = pass ? proj * mcP - d.var - d.fixa : d.lop;
+    return { pe, projLop, diaPEreal, fixos, mcP, pass, tot: Dl.tot, falta: Math.max(0, Dl.tot - pass), med, proj, projLucro: proj * mcP - fixos, fat: d.fat, pct: pe ? d.fat / pe : null, diaPE, atingiu: pe != null && d.fat >= pe };
   }
 
   /* ---------- 4. estoque: ABC × XYZ, GMROI, giro, cobertura, sugestão ---------- */
@@ -255,7 +258,7 @@
     const fatBase = d.fat * (1 + s.reajuste / 100) * (1 - s.desconto / 100);
     let txP = d.fat ? d.tx / d.fat : 0; if (s.pixShare != null) { const V = vendasMes(D, ym), F = porForma(D, V), cart = F.filter(f => /Cr|Mist|Déb/.test(f.k)), fc = sum(cart, f => f.fat); const txCart = fc ? sum(cart, f => f.tx) / fc : 0; txP = txCart * (1 - s.pixShare / 100); }
     const imp = fatBase * (impOn(C, ym + '-01') ? N(C.impostos) / 100 : 0), tx = fatBase * txP, cmv = d.cmv;
-    const mc = fatBase - imp - tx - d.com - cmv, lop = mc - d.var - d.fixa;
+    const mc = fatBase - imp - tx - d.com - cmv - d.fr - d.ou, lop = mc - d.var - d.fixa;
     return { fat: fatBase, imp, tx, cmv, mc, lop, delta: lop - d.lop };
   }
 

@@ -189,7 +189,7 @@
         + '<div class="pe num">' + brl0(eq.pe) + '</div><div class="lab">é o que precisa vender no mês para pagar custos fixos e pró-labore</div>'
         + '<div class="bar"><div class="pj" style="left:0;width:' + w(eq.proj || eq.fat) + '"></div><div class="f" style="width:0" data-w="' + w(eq.fat) + '"></div><div class="mk" style="left:' + w(eq.pe) + '"><b>EMPATE</b></div></div>'
         + '<div class="scale"><span>vendido ' + brl0(eq.fat) + '</span><span>' + pct(eq.pct) + ' da meta</span></div>'
-        + '<div class="facts"><div class="fact"><small>' + (eq.atingiu ? 'Empatou no' : 'Empata no') + '</small><b>' + (eq.diaPE ? eq.diaPE + 'º dia de loja' : '—') + '</b></div>'
+        + '<div class="facts"><div class="fact"><small>' + (eq.atingiu ? 'Empatou em' : 'Deve empatar em') + '</small><b>' + (eq.diaPE ? 'dia ' + eq.diaPE : (corrente ? 'fora do ritmo' : 'não empatou')) + '</b></div>'
         + '<div class="fact"><small>Dias de loja</small><b>' + (corrente ? eq.pass + ' de ' + eq.tot : eq.tot) + '</b></div>'
         + '<div class="fact"><small>Média por dia</small><b>' + brl0(eq.med) + '</b></div>'
         + '<div class="fact"><small>Margem de contribuição</small><b>' + pct(eq.mcP) + '</b></div></div></article>';
@@ -312,16 +312,16 @@
   function sheetPE() {
     const eq = B.equilibrio(S.D, S.ym), d = B.dre(S.D, S.ym);
     let h = '<h2>Ponto de equilíbrio</h2><div class="sub">' + mesNome(S.ym) + '</div>'
-      + '<div class="blk"><h4>Conta</h4>' + kv('Custos fixos', brl(d.fixa)) + kv('Variáveis lançadas em contas', brl(d.var - d.fr - d.ou)) + kv('Pró-labore', brl(d.pro)) + kv('<b>Total a cobrir</b>', brl(eq.fixos)) + kv('÷ margem de contribuição', pct(eq.mcP, 1)) + kv('<b>= Faturamento de equilíbrio</b>', brl(eq.pe)) + '</div>'
+      + '<div class="blk"><h4>Conta</h4>' + kv('Custos fixos', brl(d.fixa)) + kv('Despesas variáveis', brl(d.var)) + kv('Pró-labore', brl(d.pro)) + kv('<b>Total a cobrir</b>', brl(eq.fixos)) + kv('÷ margem de contribuição', pct(eq.mcP, 1)) + kv('<b>= Faturamento de equilíbrio</b>', brl(eq.pe)) + '</div>'
       + '<div class="blk"><h4>Ritmo</h4>' + kv('Vendido', brl(eq.fat)) + kv('Dias de loja passados', eq.pass + ' de ' + eq.tot) + kv('Média por dia', brl(eq.med)) + kv('Projeção do mês', brl(eq.proj)) + kv('Lucro operacional projetado', brl(eq.projLop)) + '</div>';
     ['fixa', 'var', 'opc'].forEach(g => { const L = d.linhas[g]; if (L.length) h += '<div class="blk"><h4>' + ({ fixa: 'Custos fixos', var: 'Variáveis', opc: 'Pró-labore' })[g] + '</h4>' + L.map(x => kv(esc(tc(x.nome)), brl(x.v))).join('') + '</div>'; });
-    return h + '<p class="note">Margem de contribuição = o que sobra de cada venda depois do imposto, das taxas de cartão e do custo Ortobom. A loja abre de segunda a sábado; feriados não contam.</p>';
+    return h + '<p class="note">Margem de contribuição = o que sobra de cada venda depois do imposto, das taxas de cartão, do custo Ortobom e do frete. É a mesma conta do Financeiro do sistema atual. A loja abre de segunda a sábado; feriados não contam.</p>';
   }
   function sheetDRE() {
     const d = B.dre(S.D, S.ym);
     let h = '<h2>Resultado de ' + MES[+S.ym.slice(5, 7) - 1] + '</h2><div class="sub">DRE gerencial · custo de cada peça gravado no dia da venda</div><div class="blk">'
       + kv('Faturamento', brl(d.fat)) + kv('− Imposto (Simples)', brl(d.imp)) + kv('− Taxas de cartão', brl(d.tx)) + (d.com ? kv('− Comissão', brl(d.com)) : '') + kv('− CMV Ortobom', brl(d.cmv))
-      + kv('<b>= Margem de contribuição</b>', brl(d.mc) + ' · ' + pct(d.mcP, 1)) + kv('− Frete das vendas', brl(d.fr)) + kv('− Outros das vendas', brl(d.ou)) + kv('− Variáveis em contas', brl(d.var - d.fr - d.ou)) + kv('− Custos fixos', brl(d.fixa))
+      + kv('− Frete das vendas', brl(d.fr)) + (d.ou ? kv('− Outros das vendas', brl(d.ou)) : '') + kv('<b>= Margem de contribuição</b>', brl(d.mc) + ' · ' + pct(d.mcP, 1)) + kv('− Despesas variáveis', brl(d.var)) + kv('− Custos fixos', brl(d.fixa))
       + kv('<b>= Lucro operacional</b>', brl(d.lop) + ' · ' + pct(d.lopP, 1)) + (d.pro ? kv('− Pró-labore', brl(d.pro)) + kv('<b>= Sobra final</b>', brl(d.res)) : '') + '</div>';
     ['fixa', 'var', 'opc'].forEach(g => { const L = d.linhas[g]; if (L.length) h += '<div class="blk"><h4>' + ({ fixa: 'Custos fixos', var: 'Variáveis', opc: 'Pró-labore' })[g] + '</h4>' + L.map(x => kv(esc(tc(x.nome)), brl(x.v))).join('') + '</div>'; });
     return h + '<p class="note">Pagamentos de pedidos Ortobom e o imposto pago em contas não entram aqui de novo: já estão no CMV e no % de imposto.</p>';
