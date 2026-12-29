@@ -1256,7 +1256,7 @@ function barsH(el,rows,label,fmt){
 }
 
 /* ===== RESUMO ===== */
-const F={res:{ano:'',mes:String(new Date().getMonth()+1).padStart(2,'0'),maq:'',prod:''},rank:{ordem:'mais',metrica:'fat'},maq:'todas',ven:{de:'',ate:'',prod:'',cli:'',maq:''},split:{ano:'',mes:'todos'}};
+const F={res:{ano:'',mes:String(new Date().getMonth()+1).padStart(2,'0'),maq:'',prod:'',so:''},rank:{ordem:'mais',metrica:'fat'},maq:'todas',ven:{de:'',ate:'',prod:'',cli:'',maq:''},split:{ano:'',mes:'todos'}};
 const un=n=>nbr(n,0)+' un.';
 function expMaq(V){const o=[];V.forEach(v=>{const P=pagsDe(v),t=sum(P,p=>p.valor)||1;P.forEach(p=>{const sh=P.length===1?1:(Number(p.valor)||0)/t;o.push({maqId:p.maqId,produto:v.produto,md:medV(v),qtd:(Number(v.qtd)||1)*sh,total:(Number(v.total)||0)*sh});});});return o;}
 function rankHtml(L,RK){
@@ -1276,9 +1276,13 @@ function rankHtml(L,RK){
   if(L.length>10)h+='<div class="rk-more"><button type="button" class="btn alt sm" data-rk="lim" data-v="'+(RK.lim==='all'?'10':'all')+'">'+(RK.lim==='all'?'Mostrar só os 10 primeiros':'Ver todos os '+L.length+' produtos')+'</button></div>';
   return h;
 }
+/* item é colchão ou base? (pelo cadastro; item avulso sem cadastro, pelo nome) */
+function vendaCB(v){const p=byId('produtos',v.produtoId)||byId('produtos',v.baixaProd),c=p&&p.cat;
+  if(c)return c==='colchao'||c==='base'||c==='conj';
+  const n=up(String(v.produto||''));if(/TRAVESS|PROTETOR|LENÇOL|LENCOL|CABECEIRA|FRONHA|ALMOFADA|EDREDOM|SAIA|CAPA/.test(n))return false;return /COLCH|CONJUG|CONJUNTO|BASE|BAÚ|BAU|CAMA|BOX|MOLA|ESPUMA/.test(n);}
 function resFiltro(ano,mes){
   const R=F.res,t=R.prod.lcx();
-  return S.vendas.filter(v=>{const d=String(v.data);return (ano==='todos'||d.slice(0,4)===ano)&&(mes==='todos'||d.slice(5,7)===mes)&&(!R.maq||pagsDe(v).some(p=>p.maqId===R.maq))&&(!t||(String(v.produto)+' '+medV(v)).lcx().includes(t));});
+  return S.vendas.filter(v=>{const d=String(v.data);return (ano==='todos'||d.slice(0,4)===ano)&&(mes==='todos'||d.slice(5,7)===mes)&&(!R.maq||pagsDe(v).some(p=>p.maqId===R.maq))&&(!t||(String(v.produto)+' '+medV(v)).lcx().includes(t))&&(R.so!=='cb'||vendaCB(v));});
 }
 function resumoFiltro(){
   if(!F.res.ano){const a=anos();const y=String(new Date().getFullYear());F.res.ano=a.includes(y)?y:a[a.length-1];}
@@ -1478,8 +1482,8 @@ function vResumo(){
      +(vis.length>1?'<h3 style="margin:14px 0 6px;font-size:14px">Ordem dos quadros</h3><div class="ko-l" data-dsort="painel" style="max-height:none">'+vis.map((id,i)=>'<div class="ko-r" data-dk="'+id+'">'+DH+'<span class="mn-n">'+(i+1)+'</span><b>'+esc(BLOCKS.find(x=>x[0]===id)[1])+'</b></div>').join('')+'</div>':'')+'</div>':'';
   DSORT.painel=keys=>{LAY.order=keys.concat(layOrder().filter(x=>!keys.includes(x)));saveLay();render();};
   const hr=new Date().getHours(),nmU=ME&&String(ME).trim().length>2&&!/big|colch|@/i.test(ME)?tc(String(ME).split(' ')[0]):'Iago';
-  return '<div class="rs-hd rs2"><div><p class="rs-dt">'+esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</p><h1>'+(hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite')+', '+esc(nmU)+'</h1><p class="lead" style="margin:0">Resumo de '+esc(lab.toLowerCase())+(R.maq?' · '+esc(mqName(R.maq)):'')+(R.prod?' · produto: '+esc(R.prod):'')+'</p></div>'+(edit?'':'<button class="btn alt sm" type="button" id="b-edit">⚙ Personalizar painel</button>')+'</div>'
-   +'<div class="bar rs-bar">'+sel('r-ano',anoOpts(),R.ano,'Ano')+sel('r-mes',mesOpts(),R.mes,'Mês')+sel('r-maq',maqOpts(true),R.maq,'Maquininha')+inp('r-prod',R.prod,'Produto ou medida','search','Ex.: Fit ou 1,38')+'</div>'
+  return '<div class="rs-hd rs2"><div><p class="rs-dt">'+esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</p><h1>'+(hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite')+', '+esc(nmU)+'</h1><p class="lead" style="margin:0">Resumo de '+esc(lab.toLowerCase())+(R.so==='cb'?' · <b style="color:var(--goldtx)">só colchões e bases</b> (sem travesseiros e acessórios)':'')+(R.maq?' · '+esc(mqName(R.maq)):'')+(R.prod?' · produto: '+esc(R.prod):'')+'</p></div>'+(edit?'':'<button class="btn alt sm" type="button" id="b-edit">⚙ Personalizar painel</button>')+'</div>'
+   +'<div class="bar rs-bar">'+sel('r-ano',anoOpts(),R.ano,'Ano')+sel('r-mes',mesOpts(),R.mes,'Mês')+sel('r-so',[{v:'',l:'Todos os produtos'},{v:'cb',l:'Só colchões e bases'}],R.so||'','Produtos')+sel('r-maq',maqOpts(true),R.maq,'Maquininha')+inp('r-prod',R.prod,'Produto ou medida','search','Ex.: Fit ou 1,38')+'</div>'
    +cfgBox
    +'<div class="dash">'+vis.map(id=>'<div class="blk s-'+id+' w'+laySize(id)+'">'+ed(id)+B[id]+'</div>').join('')+(vis.length?'':'<div class="empty" style="grid-column:1/-1">Nenhum quadro visível. Clique em “Personalizar painel” para escolher.</div>')+'</div>';
 }
@@ -3971,7 +3975,7 @@ M.addEventListener('change',async e=>{
   if(id==='pd-q'||id==='pd-forma'||id==='pd-st'||id==='pd-ano'||id==='pd-ord'||id==='pd-grp'){F.ped[id.slice(3)]=t.value;if(id==='pd-ord'||id==='pd-grp'){try{localStorage.setItem('bc-ped-ord',JSON.stringify({ord:F.ped.ord,grp:F.ped.grp}));}catch(e){}}render();return;}
   if(id==='cu-q'){F.cus.q=t.value;render();return;}if(id==='bl-q'){F.bl.q=t.value;render();return;}
   if(id==='f-ano'){F.fin.ano=t.value;render();return;}if(id==='f-mes'){F.fin.mes=t.value;render();return;}
-  if(id==='r-ano'){F.res.ano=t.value;render();}else if(id==='r-mes'){F.res.mes=t.value;render();}else if(id==='r-maq'){F.res.maq=t.value;render();}else if(id==='r-prod'){F.res.prod=t.value;render();}
+  if(id==='r-ano'){F.res.ano=t.value;render();}else if(id==='r-mes'){F.res.mes=t.value;render();}else if(id==='r-maq'){F.res.maq=t.value;render();}else if(id==='r-prod'){F.res.prod=t.value;render();}else if(id==='r-so'){F.res.so=t.value;render();}
   else if(id==='v-de'||id==='v-ate'||id==='v-prod'||id==='v-cli'||id==='v-maq'||id==='v-sit'){F.ven[id.slice(2)]=t.value;render();}
   else if(id==='s-ano'){F.split.ano=t.value;render();}else if(id==='s-mes'){F.split.mes=t.value;render();}
   else if(id==='p-q'){F.prodQ=t.value;render();}else if(id==='a-q'){F.avQ=t.value;render();}else if(id==='e-q'){F.estQ=t.value;render();}
