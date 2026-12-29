@@ -298,6 +298,16 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .isapp main{padding-bottom:16px}
 .top .sp{flex:1}
 @media (max-width:860px){.appwrap{height:calc(100dvh - 76px);border-radius:22px}.isapp main{padding-bottom:0}.isapp .top{margin-bottom:10px}}
+
+/* menu lateral: cabe em telas baixas (rola por dentro) */
+.rail .glass{min-height:0;overflow:hidden}
+.rail .brand{flex:none}
+.rail #rnav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0 -6px;padding:0 6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;-webkit-mask:linear-gradient(180deg,#000 calc(100% - 18px),transparent);mask:linear-gradient(180deg,#000 calc(100% - 18px),transparent)}
+.rail #rnav::-webkit-scrollbar{width:4px}.rail #rnav::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+.rail .foot{flex:none;margin-top:8px}
+.rail .nav a{padding:8px 12px}
+.rail .nav .sec{padding:12px 12px 4px}
+@media (max-height:760px){.rail .brand{padding-bottom:10px}.rail .brand img{width:36px;height:36px}.rail .nav a{padding:6px 12px;font-size:13.5px}.rail .nav .sec{padding:9px 12px 3px}}
 /* barra inferior (celular) */
 .tabbar{display:none}
 @media (max-width:1180px){
@@ -352,6 +362,6 @@ var d=m==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'d
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="analytics.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
