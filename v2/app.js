@@ -134,6 +134,16 @@
     const D = {}; const L = await Promise.all(COLS.map(carregaCol)); COLS.forEach((c, i) => D[c] = L[i]); return D;
   }
 
+  /* versão: o navegador guarda a página por até 10 min. Ao abrir, confere se saiu versão nova e já troca.
+     A cada publicação (v2 ou index.html da raiz), aumentar o número em app.js?v= no v2/index.html. */
+  const VER = +(((document.querySelector('script[src*="app.js?v="]') || {}).src || '').match(/v=(\d+)/) || [])[1] || 0;
+  async function confereVersao() {
+    try {
+      const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), n = +(t.match(/app\.js\?v=(\d+)/) || [])[1] || 0;
+      if (n > VER && sessionStorage.getItem('bc2-ver') !== String(n)) { sessionStorage.setItem('bc2-ver', String(n)); location.replace(location.pathname + '?n=' + n + location.hash); }
+    } catch (e) { }
+  }
+
   /* ---------- entrada ---------- */
   async function boot() {
     if (window.__BC_SEED__) { S.D = window.__BC_SEED__; S.user = { email: 'teste' }; return start(); }
@@ -210,12 +220,12 @@
     return [['pulso', 'Pulso', 'pulso', '#pulso', ''], ['vendas', 'Vendas', 'vendas', '#app/vendas', 'vendas'], ['estoque', 'Estoque', 'estoque', '#estoque', ''], ['contas', 'Contas', 'contas', '#app/' + CT, CT]]
       .map(x => '<a href="' + x[3] + '"' + (x[4] ? ' data-app="' + x[4] + '"' : ' data-page="' + x[0] + '"') + ' class="' + on(x[0]) + '">' + ic(x[2]) + x[1] + '</a>').join('') + '<a data-sheet="menu" class="' + (S.page === 'config' || (S.page === 'app' && !['vendas', 'contas'].includes(appBase(S.appR))) ? 'on' : '') + '">' + ic('grid') + 'Menu</a>';
   }
-  function pageApp() { return '<div class="appwrap glass"><iframe id="v1f" title="' + esc(titulo()) + '" src="' + V1 + '?embed=1&t=' + temaEf() + '&c=' + corEf() + '#' + esc(S.appR) + '"></iframe></div>'; }
+  function pageApp() { return '<div class="appwrap glass"><iframe id="v1f" title="' + esc(titulo()) + '" src="' + V1 + '?embed=1&t=' + temaEf() + '&c=' + corEf() + '&n=' + VER + '#' + esc(S.appR) + '"></iframe></div>'; }
   /* troca de módulo sem recarregar a tela */
   function abreApp(r) {
     closeSheet(); closeCmd(); S.appR = r;
     const f = $('#v1f');
-    if (S.page === 'app' && f && f.dataset.t === temaEf() + corEf()) { try { f.contentWindow.location.hash = r; } catch (e) { f.src = V1 + '?embed=1&t=' + temaEf() + '&c=' + corEf() + '#' + r; } marcaNav(); }
+    if (S.page === 'app' && f && f.dataset.t === temaEf() + corEf()) { try { f.contentWindow.location.hash = r; } catch (e) { f.src = V1 + '?embed=1&t=' + temaEf() + '&c=' + corEf() + '&n=' + VER + '#' + r; } marcaNav(); }
     else { S.page = 'app'; render(); }
     if (location.hash !== '#app/' + r) history.replaceState(null, '', '#app/' + r);
   }
@@ -580,5 +590,6 @@
     if ($('#cmd.on')) { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cmdSel = Math.max(0, Math.min(CMD.length - 1, cmdSel + (e.key === 'ArrowDown' ? 1 : -1))); document.querySelectorAll('#cmdl li').forEach((li, i) => li.classList.toggle('on', i === cmdSel)); const on = $('#cmdl li.on'); if (on) on.scrollIntoView({ block: 'nearest' }); } if (e.key === 'Enter') runCmd(cmdSel); }
   });
 
+  confereVersao();
   boot();
 })();
