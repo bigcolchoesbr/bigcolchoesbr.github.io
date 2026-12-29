@@ -345,12 +345,14 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 /* menu lateral: cabe em telas baixas (rola por dentro) */
 .rail .glass{min-height:0;overflow:hidden}
 .rail .brand{flex:none}
-.rail #rnav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0 -6px;padding:0 6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;-webkit-mask:linear-gradient(180deg,#000 calc(100% - 18px),transparent);mask:linear-gradient(180deg,#000 calc(100% - 18px),transparent)}
+.rail #rnav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;margin:0 -6px;padding:0 6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .rail #rnav::-webkit-scrollbar{width:4px}.rail #rnav::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
 .rail .foot{flex:none;margin-top:8px}
-.rail .nav a{padding:8px 12px}
-.rail .nav .sec{padding:12px 12px 4px}
-@media (max-height:760px){.rail .brand{padding-bottom:10px}.rail .brand img{width:36px;height:36px}.rail .nav a{padding:6px 12px;font-size:13.5px}.rail .nav .sec{padding:9px 12px 3px}}
+/* os itens encolhem um pouco conforme a altura da janela, para o menu caber inteiro (sem esfumado nem item cortado) */
+.rail .nav a{padding:0 12px;flex:0 1 38px;min-height:25px}
+.rail .nav .sec{padding:0 12px 3px;flex:0 1 34px;min-height:19px;display:flex;align-items:flex-end}
+.rail .foot .nav a{flex:none;height:36px}
+@media (max-height:860px){.rail{padding:12px 0 12px 18px}.rail .glass{padding:12px 12px 10px}.rail .brand{padding-bottom:8px}.rail .brand img{width:36px;height:36px}.rail .nav{gap:1px}.rail .nav a{font-size:13.5px}.rail .foot{padding-top:7px;gap:5px;margin-top:6px}.rail .foot .nav a{height:32px}}
 /* barra inferior (celular) */
 .tabbar{display:none}
 @media (max-width:1180px){
