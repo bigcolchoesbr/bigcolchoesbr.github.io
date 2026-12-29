@@ -164,7 +164,7 @@
       + '<header class="top glass"><h1 id="ttl">' + esc(titulo()) + ' <span>· Big Colchões</span></h1>'
       + (app ? '<span class="sp"></span>' : '<div class="mpick"><button data-mes="-1" aria-label="Mês anterior">' + ic('left') + '</button><span>' + mesNome(S.ym) + '</span><button data-mes="1" aria-label="Próximo mês"' + (S.ym >= B.today().slice(0, 7) ? ' disabled style="opacity:.3"' : '') + '>' + ic('right') + '</button></div>')
       + '<button class="kbtn" data-cmd>' + ic('search') + '<span class="t">Buscar produto, cliente, tela…</span><kbd>⌘K</kbd></button>'
-      + '<a class="pbtn" href="#app/vendas" data-app="vendas">' + ic('plus') + '<span class="t">Nova venda</span></a></header>'
+      + '<a class="pbtn" href="#app/vendas-lancar" data-app="vendas-lancar">' + ic('plus') + '<span class="t">Nova venda</span></a></header>'
       + body + '</main></div>'
       + '<nav class="tabbar glass" id="tbar">' + tabbar() + '</nav>'
       + '<div class="scrim" id="scrim"></div><aside class="sheet glass" id="sheet" aria-modal="true" role="dialog"></aside>'
@@ -474,7 +474,7 @@
     const it = [{ g: 'Telas', ic: 'pulso', t: 'Pulso', run: () => go('pulso') }, { g: 'Telas', ic: 'estoque', t: 'Estoque inteligente', run: () => go('estoque') }];
     MODS.forEach(m => it.push({ g: 'Módulos', ic: m[0], t: m[1], s: m[3], run: () => abreApp(m[2]) }));
     it.push({ g: 'Telas', ic: 'gear', t: 'Configurações', run: () => go('config') });
-    it.push({ g: 'Ações', ic: 'plus', t: 'Nova venda', s: 'sistema atual', run: () => abreApp('vendas') });
+    it.push({ g: 'Ações', ic: 'plus', t: 'Nova venda', run: () => abreApp('vendas-lancar') });
     [['auto', 'Tema: acompanhar o aparelho'], ['dark', 'Tema: escuro'], ['light', 'Tema: claro']].forEach(x => it.push({ g: 'Ações', ic: 'moon', t: x[1], run: () => aplicaTema(x[0]) }));
     CORES.forEach(x => it.push({ g: 'Ações', ic: 'moon', t: 'Cores: ' + x[1].toLowerCase(), run: () => aplicaCor(x[0]) }));
     S.D.produtos.forEach(p => it.push({ g: 'Produtos', ic: 'estoque', t: tc(p.nome) + ' ' + B.medP(p), s: B.grupoCat(p.cat), run: () => sheetProd(p.id) }));
