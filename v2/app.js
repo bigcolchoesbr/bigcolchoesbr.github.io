@@ -73,8 +73,18 @@
   function aplicaTema(m) {
     try { localStorage.setItem('bc2-tema', m); } catch (e) { }
     const d = m === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m;
-    document.documentElement.setAttribute('data-theme', d); if (S.D) render();
+    document.documentElement.setAttribute('data-theme', d); pintaCor(); if (S.D) render();
   }
+  /* cores: 'ouro' (preto e dourado) ou 'verde' (verde e champanhe). Sem escolha: escuro = ouro, claro = verde */
+  const CORES = [['verde', 'Verde e champanhe', '#153B2C', '#C5A66A'], ['ouro', 'Preto e dourado', '#0A0A0B', '#D4AF37']];
+  const corSalva = () => { try { const c = localStorage.getItem('bc2-cor'); return CORES.some(x => x[0] === c) ? c : null; } catch (e) { return null; } };
+  const corEf = () => document.documentElement.getAttribute('data-cor');
+  function pintaCor(c) {
+    const h = document.documentElement; h.setAttribute('data-cor', c || corSalva() || (h.getAttribute('data-theme') === 'dark' ? 'ouro' : 'verde'));
+    const bg = getComputedStyle(h).getPropertyValue('--bg').trim(); document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', bg));
+  }
+  function aplicaCor(c) { try { localStorage.setItem('bc2-cor', c); } catch (e) { } pintaCor(c); if (S.D) render(); }
+  pintaCor();
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (temaAtual() === 'auto') aplicaTema('auto'); });
 
   /* ---------- dados ---------- */
@@ -165,12 +175,12 @@
     return [['pulso', 'Pulso', 'pulso', '#pulso', ''], ['vendas', 'Vendas', 'vendas', '#app/vendas', 'vendas'], ['estoque', 'Estoque', 'estoque', '#estoque', ''], ['contas', 'Contas', 'contas', '#app/' + CT, CT]]
       .map(x => '<a href="' + x[3] + '"' + (x[4] ? ' data-app="' + x[4] + '"' : ' data-page="' + x[0] + '"') + ' class="' + on(x[0]) + '">' + ic(x[2]) + x[1] + '</a>').join('') + '<a data-sheet="menu" class="' + (S.page === 'config' || (S.page === 'app' && !['vendas', 'contas'].includes(appBase(S.appR))) ? 'on' : '') + '">' + ic('grid') + 'Menu</a>';
   }
-  function pageApp() { return '<div class="appwrap glass"><iframe id="v1f" title="' + esc(titulo()) + '" src="' + V1 + '?embed=1&t=' + temaEf() + '#' + esc(S.appR) + '"></iframe></div>'; }
+  function pageApp() { return '<div class="appwrap glass"><iframe id="v1f" title="' + esc(titulo()) + '" src="' + V1 + '?embed=1&t=' + temaEf() + '&c=' + corEf() + '#' + esc(S.appR) + '"></iframe></div>'; }
   /* troca de módulo sem recarregar a tela */
   function abreApp(r) {
     closeSheet(); closeCmd(); S.appR = r;
     const f = $('#v1f');
-    if (S.page === 'app' && f && f.dataset.t === temaEf()) { try { f.contentWindow.location.hash = r; } catch (e) { f.src = V1 + '?embed=1&t=' + temaEf() + '#' + r; } marcaNav(); }
+    if (S.page === 'app' && f && f.dataset.t === temaEf() + corEf()) { try { f.contentWindow.location.hash = r; } catch (e) { f.src = V1 + '?embed=1&t=' + temaEf() + '&c=' + corEf() + '#' + r; } marcaNav(); }
     else { S.page = 'app'; render(); }
     if (location.hash !== '#app/' + r) history.replaceState(null, '', '#app/' + r);
   }
@@ -179,7 +189,7 @@
     const h = $('#ttl'); if (h) h.innerHTML = esc(titulo()) + ' <span>· Big Colchões</span>';
   }
   function ligaFrame() {
-    const f = $('#v1f'); if (!f) return; f.dataset.t = temaEf();
+    const f = $('#v1f'); if (!f) return; f.dataset.t = temaEf() + corEf();
     f.addEventListener('load', () => { try { const w = f.contentWindow; const sync = () => { const r = (w.location.hash || '#resumo').slice(1); if (r && r !== S.appR) { S.appR = r; history.replaceState(null, '', '#app/' + r); marcaNav(); } };
       w.addEventListener('hashchange', sync); sync();
       w.document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopPropagation(); openCmd(); } }, true);
@@ -422,7 +432,8 @@
     let h = '<section class="hello"><div><h2>Configurações</h2><p>Tudo que muda o jeito do sistema calcular, num lugar só.</p></div>'
       + (ed ? '<div style="display:flex;gap:8px"><button class="chip" data-cfgcancel style="padding:9px 14px">Cancelar</button><button class="pbtn" data-cfgsave>Salvar</button></div>' : '<button class="pbtn" data-cfgedit>' + ic('edit') + 'Editar</button>') + '</section><div class="bento">';
     h += '<article class="tile glass c6"><div class="th">' + ic('moon', 'ic') + '<h3>Aparência</h3><span class="sp chip">só neste aparelho</span></div>'
-      + '<div class="cfr"><div><b>Tema</b><span>Auto acompanha o modo claro/escuro do aparelho</span></div><div class="seg" style="min-width:230px">' + [['auto', 'Auto'], ['dark', 'Obsidiana'], ['light', 'Porcelana']].map(x => '<button data-tema="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>'
+      + '<div class="cfr" style="padding-bottom:8px"><div><b>Cores do sistema</b><span>muda na hora, em todas as telas</span></div></div><div class="cors" role="group" aria-label="Cores do sistema">' + CORES.map(x => '<button class="corb' + (corEf() === x[0] ? ' on' : '') + '" data-cor-set="' + x[0] + '" aria-pressed="' + (corEf() === x[0]) + '"><i style="background:linear-gradient(135deg,' + x[2] + ' 50%,' + x[3] + ' 50%)"></i><span style="margin:0;font-size:14px;color:inherit">' + x[1] + (corEf() === x[0] ? '<small>em uso</small>' : '') + '</span></button>').join('') + '</div>'
+      + '<div class="cfr"><div><b>Modo da tela</b><span>Auto acompanha o modo claro/escuro do aparelho</span></div><div class="seg" style="min-width:230px">' + [['auto', 'Auto'], ['dark', 'Escuro'], ['light', 'Claro']].map(x => '<button data-tema="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>'
       + '<div class="cfr"><div><b>Número de abertura do Pulso</b><span>o que aparece grande ao abrir</span></div><div class="seg" style="min-width:230px">' + [['lucro', 'Lucro'], ['fat', 'Faturamento']].map(x => '<button data-hero="' + x[0] + '" class="' + (S.hero === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div></article>';
     CFG_CAMPOS.forEach(g => { h += '<article class="tile glass c6"><div class="th">' + ic(g[1], 'ic') + '<h3>' + g[0] + '</h3>' + (ed ? '' : '<span class="sp chip">' + ic('lock', '').replace('<svg ', '<svg style="width:11px;height:11px;vertical-align:-1px;margin-right:4px" ') + 'travado</span>') + '</div>'
       + g[2].map(f => '<div class="cfr"><div><b>' + f[1] + '</b><span>' + esc(f[3]) + '</span></div><label class="cfu">' + inp(f[0], f[2]) + '<i>' + (f[2] === 'lista' || f[2] === 'mês' ? '' : f[2]) + '</i></label></div>').join('') + '</article>'; });
@@ -455,7 +466,8 @@
     MODS.forEach(m => it.push({ g: 'Módulos', ic: m[0], t: m[1], s: m[3], run: () => abreApp(m[2]) }));
     it.push({ g: 'Telas', ic: 'gear', t: 'Configurações', run: () => go('config') });
     it.push({ g: 'Ações', ic: 'plus', t: 'Nova venda', s: 'sistema atual', run: () => abreApp('vendas') });
-    [['auto', 'Tema: acompanhar o aparelho'], ['dark', 'Tema: Obsidiana (escuro)'], ['light', 'Tema: Porcelana (claro)']].forEach(x => it.push({ g: 'Ações', ic: 'moon', t: x[1], run: () => aplicaTema(x[0]) }));
+    [['auto', 'Tema: acompanhar o aparelho'], ['dark', 'Tema: escuro'], ['light', 'Tema: claro']].forEach(x => it.push({ g: 'Ações', ic: 'moon', t: x[1], run: () => aplicaTema(x[0]) }));
+    CORES.forEach(x => it.push({ g: 'Ações', ic: 'moon', t: 'Cores: ' + x[1].toLowerCase(), run: () => aplicaCor(x[0]) }));
     S.D.produtos.forEach(p => it.push({ g: 'Produtos', ic: 'estoque', t: tc(p.nome) + ' ' + B.medP(p), s: B.grupoCat(p.cat), run: () => sheetProd(p.id) }));
     const cl = new Map(); S.D.vendas.forEach(v => { if (v.cliente) cl.set(semAc(v.cliente), v.cliente); });
     [...cl.values()].forEach(c => it.push({ g: 'Clientes', ic: 'user', t: tc(c), run: () => sheetCliente(c) }));
@@ -475,10 +487,11 @@
 
   /* ---------- eventos ---------- */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-app],[data-cfgedit],[data-cfgcancel],[data-cfgsave],[data-tema],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
+    const t = e.target.closest('[data-app],[data-cfgedit],[data-cfgcancel],[data-cfgsave],[data-tema],[data-cor-set],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
     if (!t) return; const D = t.dataset;
     if (D.app) { e.preventDefault(); return abreApp(D.app); }
     if (D.tema) return aplicaTema(D.tema);
+    if (D.corSet) return aplicaCor(D.corSet);
     if ('sair' in D) { sb.auth.signOut().then(() => location.reload()); return; }
     if (D.mes) { let ym = S.ym; ym = +D.mes < 0 ? B.prevYM(ym) : nextYM(ym); if (ym > B.today().slice(0, 7)) return; S.ym = ym; return render(); }
     if (D.hero) { S.hero = D.hero; try { localStorage.setItem('bc2-hero', D.hero); } catch (x) { } return render(); }
