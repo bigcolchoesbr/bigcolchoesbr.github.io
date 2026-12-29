@@ -115,42 +115,86 @@
       if (error) return login('E-mail ou senha não conferem.'); S.user = data.user; abrir(); };
   }
   function start() {
-    const h = (location.hash || '').slice(1); if (['pulso','estoque','config'].includes(h)) S.page = h;
+    const h = (location.hash || '').slice(1); if (PAGES.includes(h)) S.page = h; else if (h.startsWith('app/')) { S.page = 'app'; S.appR = h.slice(4) || 'vendas'; }
     render();
-    window.addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'pulso'; if (h !== S.page && ['pulso','estoque','config'].includes(h)) { S.page = h; render(); } });
+    window.addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'pulso'; if (h.startsWith('app/')) { const r = h.slice(4) || 'vendas'; if (S.page !== 'app' || r !== S.appR) abreApp(r); return; } if (h !== S.page && PAGES.includes(h)) { S.page = h; render(); window.scrollTo({ top: 0 }); } });
   }
 
   /* ---------- casca ---------- */
+  const CT = 'contas-' + B.today().slice(0, 4);
+  // [ícone, nome, rota do módulo, descrição, grupo]
   const MODS = [
-    ['vendas', 'Vendas', 'vendas', 'Lançar e consultar'], ['tabela', 'Tabela e kits', 'tabela', 'Preços da loja'],
-    ['pedidos', 'Pedidos Ortobom', 'pedidos', 'Compras e chegadas'], ['contas', 'Contas a pagar', 'contas-' + B.today().slice(0, 4), 'Vencimentos e dívidas'],
-    ['split', 'Split Ortobom', 'split', 'Crédito e saldo'], ['financeiro', 'Financeiro', 'financeiro', 'DRE do sistema atual']
+    ['vendas', 'Vendas', 'vendas', 'Lançar e consultar', 'Loja'], ['tabela', 'Tabela e kits', 'tabela', 'Preços da loja', 'Loja'],
+    ['user', 'Cadastro', 'cadastro', 'Produtos e custos', 'Loja'], ['package', 'Estoque e entradas', 'estoque', 'Saldo e movimentos', 'Loja'],
+    ['truck', 'Assistências', 'assist', 'Trocas e garantia', 'Loja'],
+    ['pedidos', 'Pedidos Ortobom', 'pedidos', 'Compras e chegadas', 'Compras'], ['trending-up', 'Aumento de custo', 'custos', 'Reajustes da fábrica', 'Compras'],
+    ['tabela', 'Preços avulsos', 'avulsos', 'Itens fora da tabela', 'Compras'], ['split', 'Split Ortobom', 'split', 'Crédito e saldo', 'Compras'],
+    ['financeiro', 'Financeiro', 'financeiro', 'DRE e índices', 'Dinheiro'], ['contas', 'Contas a pagar', CT, 'Vencimentos e dívidas', 'Dinheiro'],
+    ['receipt', 'Custos diversos', 'diversos', 'Gastos do dia a dia', 'Dinheiro']
   ];
-  function shell(body) {
-    const t = temaAtual(), nome = esc(((S.D.cfg.find(x => x.id === 'loja') || {}).dono) || 'Iago');
+  const PAGES = ['pulso', 'estoque', 'config'];
+  const appBase = r => String(r || '').split('-')[0];
+  const modDe = r => MODS.find(m => appBase(m[2]) === appBase(r));
+  const temaEf = () => document.documentElement.getAttribute('data-theme');
+  function titulo() { if (S.page === 'app') { const m = modDe(S.appR); return m ? m[1] : 'Big Colchões'; } return { estoque: 'Estoque inteligente', config: 'Configurações' }[S.page] || 'Pulso'; }
+  function navLinks() {
     const nav = (id, lab, k) => '<a href="#' + id + '" class="' + (S.page === id ? 'on' : '') + '" data-page="' + id + '">' + ic(k) + lab + '</a>';
-    return '<div class="app"><aside class="rail"><div class="glass">'
+    let h = nav('pulso', 'Pulso', 'pulso') + nav('estoque', 'Estoque inteligente', 'estoque'), g = '';
+    MODS.forEach(m => { if (m[4] !== g) { g = m[4]; h += '<div class="sec">' + g + '</div>'; } h += '<a href="#app/' + m[2] + '" data-app="' + m[2] + '" class="' + (S.page === 'app' && appBase(S.appR) === appBase(m[2]) ? 'on' : '') + '">' + ic(m[0]) + m[1] + '</a>'; });
+    return h;
+  }
+  function shell(body) {
+    const nome = esc(((S.D.cfg.find(x => x.id === 'loja') || {}).dono) || 'Iago'), app = S.page === 'app';
+    return '<div class="app' + (app ? ' isapp' : '') + '"><aside class="rail"><div class="glass">'
       + '<div class="brand"><img src="logo.png" alt=""><div><b>Big Colchões</b><small>Gestão 2027</small></div></div>'
-      + '<nav class="nav">' + nav('pulso', 'Pulso', 'pulso') + nav('estoque', 'Estoque inteligente', 'estoque')
-      + '<div class="sec">No sistema atual</div>' + MODS.map(m => '<a href="' + V1 + '#' + m[2] + '">' + ic(m[0]) + m[1] + ic('ext', 'ext') + '</a>').join('') + '</nav>'
-      + '<div class="foot"><nav class="nav">' + nav('config', 'Configurações', 'gear') + '</nav>'
+      + '<nav class="nav" id="rnav">' + navLinks() + '</nav>'
+      + '<div class="foot"><nav class="nav"><a href="#config" class="' + (S.page === 'config' ? 'on' : '') + '" data-page="config">' + ic('gear') + 'Configurações</a></nav>'
       + '<div class="who"><span>' + nome + '</span>' + (sb ? '<button data-sair>Sair</button>' : '') + '</div></div>'
       + '</div></aside><main>'
-      + '<header class="top glass"><h1>' + ({ estoque: 'Estoque inteligente', config: 'Configurações' }[S.page] || 'Pulso') + ' <span>· Big Colchões</span></h1>'
-      + '<div class="mpick"><button data-mes="-1" aria-label="Mês anterior">' + ic('left') + '</button><span>' + mesNome(S.ym) + '</span><button data-mes="1" aria-label="Próximo mês"' + (S.ym >= B.today().slice(0, 7) ? ' disabled style="opacity:.3"' : '') + '>' + ic('right') + '</button></div>'
+      + '<header class="top glass"><h1 id="ttl">' + esc(titulo()) + ' <span>· Big Colchões</span></h1>'
+      + (app ? '<span class="sp"></span>' : '<div class="mpick"><button data-mes="-1" aria-label="Mês anterior">' + ic('left') + '</button><span>' + mesNome(S.ym) + '</span><button data-mes="1" aria-label="Próximo mês"' + (S.ym >= B.today().slice(0, 7) ? ' disabled style="opacity:.3"' : '') + '>' + ic('right') + '</button></div>')
       + '<button class="kbtn" data-cmd>' + ic('search') + '<span class="t">Buscar produto, cliente, tela…</span><kbd>⌘K</kbd></button>'
-      + '<a class="pbtn" href="' + V1 + '#vendas">' + ic('plus') + '<span class="t">Nova venda</span></a></header>'
+      + '<a class="pbtn" href="#app/vendas" data-app="vendas">' + ic('plus') + '<span class="t">Nova venda</span></a></header>'
       + body + '</main></div>'
-      + '<nav class="tabbar glass">' + [['pulso', 'Pulso', 'pulso', '#pulso'], ['estoque', 'Estoque', 'estoque', '#estoque'], ['vendas', 'Vendas', 'vendas', V1 + '#vendas'], ['contas', 'Contas', 'contas', V1 + '#contas-' + B.today().slice(0, 4)], ['config', 'Ajustes', 'gear', '#config']].map(x => '<a ' + (x[3] ? 'href="' + x[3] + '"' : 'data-cmd') + ' class="' + (S.page === x[0] ? 'on' : '') + '">' + ic(x[2]) + x[1] + '</a>').join('') + '</nav>'
+      + '<nav class="tabbar glass" id="tbar">' + tabbar() + '</nav>'
       + '<div class="scrim" id="scrim"></div><aside class="sheet glass" id="sheet" aria-modal="true" role="dialog"></aside>'
       + '<div class="cmd glass" id="cmd" role="dialog" aria-label="Busca"><input id="cmdq" placeholder="Buscar produto, cliente, tela ou ação…" autocomplete="off"><ul id="cmdl"></ul></div>';
   }
+  function tabbar() {
+    const on = k => (k === S.page || (S.page === 'app' && appBase(S.appR) === k)) ? 'on' : '';
+    return [['pulso', 'Pulso', 'pulso', '#pulso', ''], ['vendas', 'Vendas', 'vendas', '#app/vendas', 'vendas'], ['estoque', 'Estoque', 'estoque', '#estoque', ''], ['contas', 'Contas', 'contas', '#app/' + CT, CT]]
+      .map(x => '<a href="' + x[3] + '"' + (x[4] ? ' data-app="' + x[4] + '"' : ' data-page="' + x[0] + '"') + ' class="' + on(x[0]) + '">' + ic(x[2]) + x[1] + '</a>').join('') + '<a data-sheet="menu" class="' + (S.page === 'config' || (S.page === 'app' && !['vendas', 'contas'].includes(appBase(S.appR))) ? 'on' : '') + '">' + ic('grid') + 'Menu</a>';
+  }
+  function pageApp() { return '<div class="appwrap glass"><iframe id="v1f" title="' + esc(titulo()) + '" src="' + V1 + '?embed=1&t=' + temaEf() + '#' + esc(S.appR) + '"></iframe></div>'; }
+  /* troca de módulo sem recarregar a tela */
+  function abreApp(r) {
+    closeSheet(); closeCmd(); S.appR = r;
+    const f = $('#v1f');
+    if (S.page === 'app' && f && f.dataset.t === temaEf()) { try { f.contentWindow.location.hash = r; } catch (e) { f.src = V1 + '?embed=1&t=' + temaEf() + '#' + r; } marcaNav(); }
+    else { S.page = 'app'; render(); }
+    if (location.hash !== '#app/' + r) history.replaceState(null, '', '#app/' + r);
+  }
+  function marcaNav() {
+    const n = $('#rnav'); if (n) n.innerHTML = navLinks(); const t = $('#tbar'); if (t) t.innerHTML = tabbar();
+    const h = $('#ttl'); if (h) h.innerHTML = esc(titulo()) + ' <span>· Big Colchões</span>';
+  }
+  function ligaFrame() {
+    const f = $('#v1f'); if (!f) return; f.dataset.t = temaEf();
+    f.addEventListener('load', () => { try { const w = f.contentWindow; const sync = () => { const r = (w.location.hash || '#resumo').slice(1); if (r && r !== S.appR) { S.appR = r; history.replaceState(null, '', '#app/' + r); marcaNav(); } };
+      w.addEventListener('hashchange', sync); sync();
+      w.document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopPropagation(); openCmd(); } }, true);
+      // links do sistema antigo que apontam para a v2 abrem aqui fora
+      w.document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="v2/"]'); if (a) { e.preventDefault(); location.hash = 'pulso'; } }, true);
+    } catch (e) { } });
+  }
   function render() {
-    root.innerHTML = shell(S.page === 'estoque' ? pageEstoque() : S.page === 'config' ? pageConfig() : pagePulso());
+    root.innerHTML = shell(S.page === 'estoque' ? pageEstoque() : S.page === 'config' ? pageConfig() : S.page === 'app' ? pageApp() : pagePulso());
+    if (S.page === 'app') ligaFrame();
     if (S.scrollTo) { const el = $(S.scrollTo); S.scrollTo = null; if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }
     const tiles = root.querySelectorAll('.tile'); tiles.forEach((t, i) => t.style.animationDelay = (i * 45) + 'ms');
     requestAnimationFrame(() => root.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
   }
+
 
   /* ---------- PULSO ---------- */
   function saudacao() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
@@ -245,8 +289,8 @@
       + '<div class="simout" id="simout">' + simOut() + '</div></div></article>';
 
     /* 10. módulos do sistema atual */
-    h += '<article class="tile glass c12"><div class="th">' + ic('grid', 'ic') + '<h3>Sistema atual</h3><span class="sp chip">abre em outra tela, sem mudar nada</span></div><div class="mods">'
-      + MODS.map(m => '<a class="mod" href="' + V1 + '#' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>' + m[3] + '</span></a>').join('') + '</div></article>';
+    h += '<article class="tile glass c12"><div class="th">' + ic('grid', 'ic') + '<h3>Módulos</h3></div><div class="mods">'
+      + MODS.map(m => '<a class="mod" href="#app/' + m[2] + '" data-app="' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>' + m[3] + '</span></a>').join('') + '</div></article>';
     return h + '</div>';
   }
   const mini = (k, v, d, s, at) => '<div class="tile glass mini' + (at ? ' click' : '') + '"' + (at ? ' ' + at + ' role="button" tabindex="0"' : '') + '><small>' + esc(k) + '</small><b class="num">' + v + '</b>' + d + (s ? '<span>' + esc(s) + '</span>' : '') + '</div>';
@@ -339,7 +383,7 @@
       + '<div class="blk"><h4>Diagnóstico</h4>' + kv('Classe', '<span class="q ' + x.abc + '">' + x.quad + '</span>') + kv('O que fazer', esc(x.acao)) + kv('Margem em 90 dias', brl(x.marg90)) + kv('Custo atual da peça', brl(x.p.custo)) + kv('Custo parado', brl(x.custoEst))
       + kv('Ritmo', x.ritmo ? nbr(x.ritmo * 30, 1) + ' por mês' : 'sem venda em 90 dias') + kv('Cobertura', x.cobertura === Infinity ? 'sem giro' : x.est ? Math.round(x.cobertura) + ' dias' : '—') + kv('A caminho', x.transit) + kv('Última venda', x.ult ? dte(x.ult) + '/' + x.ult.slice(0, 4) + ' · há ' + x.diasSem + ' dias' : 'nunca') + kv('Vendas por mês', x.meses.join(' · ')) + '</div>';
     if (V.length) h += '<div class="blk"><h4>Últimas vendas</h4>' + V.slice(0, 12).map(v => kv(dte(v.data) + ' · ' + esc(tc(v.cliente)), brl(v.total))).join('') + '</div>';
-    openSheet(h + '<p class="note">Editar produto, custo ou estoque continua no sistema atual.</p><a class="pbtn" style="margin-top:12px;justify-content:center" href="' + V1 + '#estoque">' + ic('ext') + 'Abrir no sistema atual</a>');
+    openSheet(h + '<p class="note">Para editar produto, custo ou estoque, use Cadastro ou Estoque e entradas.</p><a class="pbtn" style="margin-top:12px;justify-content:center" href="#app/estoque" data-app="estoque">' + ic('ext') + 'Abrir no estoque</a>');
   }
   function sheetCliente(nome) {
     const C = B.cfg(S.D), P = B.pedidos(S.D, C, S.D.vendas.filter(v => semAc(v.cliente) === semAc(nome)));
@@ -382,8 +426,8 @@
       + '<div class="cfr"><div><b>Número de abertura do Pulso</b><span>o que aparece grande ao abrir</span></div><div class="seg" style="min-width:230px">' + [['lucro', 'Lucro'], ['fat', 'Faturamento']].map(x => '<button data-hero="' + x[0] + '" class="' + (S.hero === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div></article>';
     CFG_CAMPOS.forEach(g => { h += '<article class="tile glass c6"><div class="th">' + ic(g[1], 'ic') + '<h3>' + g[0] + '</h3>' + (ed ? '' : '<span class="sp chip">' + ic('lock', '').replace('<svg ', '<svg style="width:11px;height:11px;vertical-align:-1px;margin-right:4px" ') + 'travado</span>') + '</div>'
       + g[2].map(f => '<div class="cfr"><div><b>' + f[1] + '</b><span>' + esc(f[3]) + '</span></div><label class="cfu">' + inp(f[0], f[2]) + '<i>' + (f[2] === 'lista' || f[2] === 'mês' ? '' : f[2]) + '</i></label></div>').join('') + '</article>'; });
-    h += '<article class="tile glass c12"><div class="th">' + ic('grid', 'ic') + '<h3>Mais ajustes no sistema atual</h3></div><div class="mods">'
-      + [['user', 'Perfil e senha', 'perfil'], ['grid', 'Ordem do menu', 'perfil'], ['layers', 'Quadros do resumo', 'resumo'], ['card', 'Maquininhas e taxas', 'perfil'], ['tabela', 'Dados da loja e logo', 'perfil'], ['receipt', 'Custos diversos', 'diversos']].map(m => '<a class="mod" href="' + V1 + '#' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>abrir</span></a>').join('') + '</div></article>';
+    h += '<article class="tile glass c12"><div class="th">' + ic('grid', 'ic') + '<h3>Mais ajustes</h3></div><div class="mods">'
+      + [['user', 'Perfil e senha', 'perfil'], ['grid', 'Ordem do menu', 'perfil'], ['layers', 'Quadros do resumo', 'resumo'], ['card', 'Maquininhas e taxas', 'perfil'], ['tabela', 'Dados da loja e logo', 'perfil'], ['receipt', 'Custos diversos', 'diversos']].map(m => '<a class="mod" href="#app/' + m[2] + '" data-app="' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>abrir</span></a>').join('') + '</div></article>';
     return h + '</div>';
   }
   async function salvaConfig() {
@@ -408,9 +452,9 @@
   let CMD = [], cmdSel = 0;
   function cmdItems() {
     const it = [{ g: 'Telas', ic: 'pulso', t: 'Pulso', run: () => go('pulso') }, { g: 'Telas', ic: 'estoque', t: 'Estoque inteligente', run: () => go('estoque') }];
-    MODS.forEach(m => it.push({ g: 'Sistema atual', ic: m[0], t: m[1], s: 'abrir', run: () => location.href = V1 + '#' + m[2] }));
+    MODS.forEach(m => it.push({ g: 'Módulos', ic: m[0], t: m[1], s: m[3], run: () => abreApp(m[2]) }));
     it.push({ g: 'Telas', ic: 'gear', t: 'Configurações', run: () => go('config') });
-    it.push({ g: 'Ações', ic: 'plus', t: 'Nova venda', s: 'sistema atual', run: () => location.href = V1 + '#vendas' });
+    it.push({ g: 'Ações', ic: 'plus', t: 'Nova venda', s: 'sistema atual', run: () => abreApp('vendas') });
     [['auto', 'Tema: acompanhar o aparelho'], ['dark', 'Tema: Obsidiana (escuro)'], ['light', 'Tema: Porcelana (claro)']].forEach(x => it.push({ g: 'Ações', ic: 'moon', t: x[1], run: () => aplicaTema(x[0]) }));
     S.D.produtos.forEach(p => it.push({ g: 'Produtos', ic: 'estoque', t: tc(p.nome) + ' ' + B.medP(p), s: B.grupoCat(p.cat), run: () => sheetProd(p.id) }));
     const cl = new Map(); S.D.vendas.forEach(v => { if (v.cliente) cl.set(semAc(v.cliente), v.cliente); });
@@ -427,12 +471,13 @@
     $('#cmdl').innerHTML = h || '<div class="grp">Nada encontrado</div>';
   }
   function runCmd(i) { const x = CMD[i]; if (!x) return; closeCmd(); x.run(); }
-  function go(p) { closeSheet(); closeCmd(); if (S.page !== p) { S.page = p; location.hash = p; render(); window.scrollTo({ top: 0 }); } }
+  function go(p) { closeSheet(); closeCmd(); if (S.page !== p) { S.page = p; history.replaceState(null, '', '#' + p); render(); window.scrollTo({ top: 0 }); } }
 
   /* ---------- eventos ---------- */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-cfgedit],[data-cfgcancel],[data-cfgsave],[data-tema],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
+    const t = e.target.closest('[data-app],[data-cfgedit],[data-cfgcancel],[data-cfgsave],[data-tema],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
     if (!t) return; const D = t.dataset;
+    if (D.app) { e.preventDefault(); return abreApp(D.app); }
     if (D.tema) return aplicaTema(D.tema);
     if ('sair' in D) { sb.auth.signOut().then(() => location.reload()); return; }
     if (D.mes) { let ym = S.ym; ym = +D.mes < 0 ? B.prevYM(ym) : nextYM(ym); if (ym > B.today().slice(0, 7)) return; S.ym = ym; return render(); }
@@ -449,13 +494,14 @@
     if (D.sheet === 'dre') return openSheet(sheetDRE());
     if (D.sheet === 'vendascb') { const C = B.cfg(S.D), P = B.pedidos(S.D, C, B.vendasMes(S.D, S.ym).filter(v => B.ehCB(B.catDe(S.D, v)))); return openSheet(sheetVendas('Colchões e bases', mesNome(S.ym) + ' · ' + P.length + ' vendas · ticket ' + brl(P.length ? P.reduce((a, g) => a + g.fat, 0) / P.length : 0) + ' · só os itens de colchão e base', P)); }
     if (D.sheet === 'attach') return openSheet(sheetAttach());
+    if (D.sheet === 'menu') return openSheet('<h2>Menu</h2><div class="sub">Big Colchões · Gestão 2027</div><div class="mods" style="grid-template-columns:1fr 1fr">' + [['estoque', 'Estoque inteligente', '#estoque', 'page'], ['gear', 'Configurações', '#config', 'page']].map(x => '<a class="mod" href="' + x[2] + '" data-page="' + x[2].slice(1) + '">' + ic(x[0]) + '<b>' + x[1] + '</b></a>').join('') + MODS.map(m => '<a class="mod" href="#app/' + m[2] + '" data-app="' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>' + m[3] + '</span></a>').join('') + '</div>');
     if (D.sheet === 'gmroi') return openSheet(sheetGmroi());
     if (D.cfgedit != null) { S.cfgEdit = true; return render(); }
     if (D.cfgcancel != null) { S.cfgEdit = false; return render(); }
     if (D.cfgsave != null) return salvaConfig();
     if (D.sheet === 'alertas') { const A = B.pulso(S.D, S.ym); return openSheet('<h2>O que mudou</h2><div class="sub">' + mesNome(S.ym) + ' · ordenado pelo impacto em reais</div><div class="alerts">' + A.map(a => '<div class="al ' + a.t + '" data-go="' + esc(a.go) + '"><div class="dot">' + ic(a.ic) + '</div><div><b>' + esc(a.tit) + '</b><span>' + esc(a.sub) + '</span></div>' + (a.imp > 1 ? '<em>' + brl0(a.imp) + '</em>' : '') + '</div>').join('') + '</div>'); }
     if (D.forma != null) { const C = B.cfg(S.D), V = B.vendasMes(S.D, S.ym), f = B.porForma(S.D, V)[+D.forma]; const P = B.pedidos(S.D, C, V).filter(g => B.formaDe(g) === f.k); return openSheet(sheetVendas(f.k, mesNome(S.ym) + ' · ' + P.length + ' vendas · margem ' + pct(f.pm), P)); }
-    if (D.go) { const g = D.go; if (g.startsWith('v1:')) { location.href = V1 + '#' + g.slice(3); return; } if (g === 'pulso') return openSheet(sheetPE()); if (g === 'estoque') return go('estoque');
+    if (D.go) { const g = D.go; if (g.startsWith('v1:')) return abreApp(g.slice(3)); if (g === 'pulso') return openSheet(sheetPE()); if (g === 'estoque') return go('estoque');
       if (g === 'vendas') { const C = B.cfg(S.D); return openSheet(sheetVendas('Vendas de ' + MES[+S.ym.slice(5, 7) - 1], 'margem de cada venda, antes dos custos fixos', B.pedidos(S.D, C, B.vendasMes(S.D, S.ym)))); } }
   });
   document.addEventListener('input', e => {

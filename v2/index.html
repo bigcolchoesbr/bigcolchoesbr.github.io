@@ -291,6 +291,13 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .mini.click small::after{content:" ›";color:var(--gold-tx)}
 .rail .foot .nav{margin:0 -4px}
 @media (max-width:860px){.cfr{flex-wrap:wrap}.cfi[data-k=feriados]{width:100%}.cfu{width:100%}.cfu .cfi{flex:1}#toast{bottom:100px}}
+
+/* módulos abertos dentro da casca */
+.appwrap{padding:0;border-radius:28px;overflow:hidden;height:calc(100vh - 104px);height:calc(100dvh - 104px);animation:rise .6s var(--ease) forwards;opacity:0}
+.appwrap iframe{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:normal}
+.isapp main{padding-bottom:16px}
+.top .sp{flex:1}
+@media (max-width:860px){.appwrap{height:calc(100dvh - 76px);border-radius:22px}.isapp main{padding-bottom:0}.isapp .top{margin-bottom:10px}}
 /* barra inferior (celular) */
 .tabbar{display:none}
 @media (max-width:1180px){
@@ -344,7 +351,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 var d=m==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):m;document.documentElement.setAttribute('data-theme',d);})();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="analytics.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="analytics.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
