@@ -212,7 +212,7 @@
     const t = today(), o = [];
     D.contas.forEach(c => { const ano = String(c.ano); Object.keys(c.m || {}).forEach(mm => { const ym = ano + '-' + mm; if (ym > t.slice(0, 7) && ym > addD(t, 10).slice(0, 7)) return;
       const x = c.m[mm] || {}, v = N(x.v), p = N(x.p); if (v - p < 0.005 || x.x) return;
-      const dia = ym + '-' + mm2(Math.min(N(x.d) || N(c.venc) || 31, new Date(Number(ano), Number(mm), 0).getDate())); const card = String(c.cartao || '').trim().toUpperCase();
+      const nx = x.n != null && x.n !== '' ? !!N(x.n) : !!c.seg, mv = new Date(Number(ano), Number(mm) - (nx ? 0 : 1), 1), dia = mv.getFullYear() + '-' + mm2(mv.getMonth() + 1) + '-' + mm2(Math.min(N(x.d) || N(c.venc) || 31, new Date(mv.getFullYear(), mv.getMonth() + 1, 0).getDate())); const card = String(c.cartao || '').trim().toUpperCase();
       if (card) { const k = card + '|' + ym; const ex = o.find(z => z.k === k); if (ex) { ex.v += v - p; ex.n++; return; } o.push({ k, nome: 'Fatura ' + card, dia, v: v - p, n: 1 }); return; }
       o.push({ k: c.id + mm, nome: c.nome, dia, v: v - p, n: 1 }); }); });
     return o.map(x => Object.assign(x, { vencida: x.dia < t, breve: x.dia >= t && x.dia <= addD(t, 7) })).filter(x => x.vencida || x.breve).sort((a, b) => a.dia < b.dia ? -1 : 1);
