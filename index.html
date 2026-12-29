@@ -1320,6 +1320,18 @@ button.ct-k{cursor:pointer;width:22px;height:22px}button.ct-k:hover{border-color
  .ct-i.ct-hd{display:none}.ct-sc>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:9px 14px}.ct-sc>header>span{grid-column:1;grid-row:2}.ct-sc>header>.ct-ad{grid-column:2;grid-row:1/3;width:34px;height:34px}.ct-fl #ct-q{flex:1 1 90px!important}
  .ct-i.ed{grid-template-columns:26px 50px repeat(2,minmax(0,1fr)) 30px;gap:7px 8px;padding:11px 12px}.ct-i.ed .ct-n{grid-column:2/5}.ct-i.ed .ct-x{grid-column:5;grid-row:1}.ct-i.ed .f-d{grid-column:2;grid-row:2}.ct-i.ed .f-v{grid-column:3;grid-row:2}.ct-i.ed .f-p{grid-column:4/6;grid-row:2}.ct-i.ed .f-o{grid-column:2/6}.ct-f.f-o>span{display:none!important}.ct-f>span{display:block;font-size:12px;color:var(--mu);margin:0 0 2px 2px}}
 @media (max-width:860px){.ct-ac{margin:0;width:100%}.ct-ac .btn{flex:1}.ct-ms{gap:10px}html[data-pal="2027"] #main .ct-f .ctin{font-size:16px;height:38px;padding:0 7px}html[data-pal="2027"] #main #ct-q{font-size:16px;height:40px}}
+/* tabelas no celular */
+@media (max-width:860px){html[data-pal="2027"] :is(#main,#dlg) .tw.cel27{padding:0;overflow:hidden}
+ .tw.cel27>table,.tw.cel27>table>:is(tbody,tfoot){display:block;width:100%!important;min-width:0!important}.tw.cel27>table>thead{display:none}
+ html[data-pal="2027"] .tw.cel27>table>*>tr{display:flex;flex-wrap:wrap;align-items:flex-start;gap:7px 18px;padding:12px 14px;border-top:1px solid var(--line2)}.tw.cel27>table>tbody:first-of-type>tr:first-child{border-top:0!important}
+ html[data-pal="2027"] :is(#main,#dlg) .tw.cel27>table>*>tr>td{display:block;padding:0!important;border:0!important;background:none!important;white-space:normal!important;width:auto;min-width:0;max-width:100%;text-align:left;font-size:14px;box-shadow:none!important}
+ html[data-pal="2027"] :is(#main,#dlg) .tw.cel27>table>*>tr>td :is(small,span){white-space:normal;overflow-wrap:anywhere}
+ html[data-pal="2027"] :is(#main,#dlg) .tw.cel27>table>*>tr>td.c1{flex:1 0 100%;order:-2;font-weight:600}html[data-pal="2027"] :is(#main,#dlg) .tw.cel27>table>*>tr>td.md{flex:1 0 100%;order:-1;margin-top:-6px;font-size:13px;color:var(--mu)}html[data-pal="2027"] :is(#main,#dlg) .tw.cel27>table>*>tr>td.vz{display:none}
+ .tw.cel27>table>*>tr>td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:500;line-height:1.35;color:var(--mu);white-space:nowrap}
+ html[data-pal="2027"] :is(#main,#dlg) .tw.cel27>table>*>tr>td.r{font-variant-numeric:tabular-nums;white-space:nowrap!important}
+ html[data-pal="2027"] :is(#main,#dlg) .tw.cel27>table>*>tr>td.act{flex:1 0 100%;text-align:right;margin:-2px -6px -4px 0}
+ html[data-pal="2027"] :is(#main,#dlg) .tw.wr27 :is(td:first-child,td:first-child *,th:first-child){white-space:normal!important}html[data-pal="2027"] .tw.wr27>table{min-width:0!important}html[data-pal="2027"] :is(#main,#dlg) .tw.wr27 :is(td,th){padding-left:8px;padding-right:8px}
+ html[data-pal="2027"] .tw.lg27{overflow-x:auto}html[data-pal="2027"] .tw.lg27 tr>:first-child{position:sticky;left:0;z-index:1;background:var(--solid);max-width:46vw;white-space:normal!important}}
 /* M27-END */
 /* SV-START · lançar/editar venda, modelo de caixa (desenho 2027) */
 .sv{container-type:inline-size;color:var(--tx);font-size:14px}
@@ -4329,6 +4341,19 @@ function route(){const h=(location.hash||'#resumo').slice(1).split('-');return{r
 let rt;
 /* acabamento do modelo 2027: explicação longa vira “Como funciona”; filtro que já diz o próprio nome não repete o rótulo */
 const M27A=new Set();
+/* No celular, tabela que não cabe na largura vira linhas empilhadas: nome em cima e cada valor com o nome da coluna.
+   Tabela de muitos meses continua em colunas, com a primeira presa à esquerda. */
+function cel27(root){if(!root||!matchMedia('(max-width:860px)').matches)return;
+  root.querySelectorAll('.tw>table').forEach(t=>{const w=t.parentElement;if(w.classList.contains('cel27')||w.classList.contains('lg27')||t.scrollWidth<=w.clientWidth+2||!w.clientWidth)return;
+    const hr=t.tHead&&t.tHead.rows[t.tHead.rows.length-1],H=hr?[...hr.cells]:[];
+    if(H.length<=3){w.classList.add('wr27');if(!hr||t.scrollWidth<=w.clientWidth+2)return;w.classList.remove('wr27');}
+    if(H.some(h=>h.colSpan>1)||t.querySelector('[rowspan]')||H.filter(h=>h.classList.contains('r')).length>=6){w.classList.add('lg27');return;}
+    const tit=H.length>1&&/^(Data|Código|Cód\.?|Vencimento)$/i.test(H[0].textContent.trim())&&/^(Produto|Descrição|Cliente|Movimento)$/i.test(H[1].textContent.trim())?1:0;
+    [...t.rows].forEach(tr=>{if(tr.parentElement===t.tHead)return;let i=0;const T=tr.cells.length===H.length?tit:0;[...tr.cells].forEach((c,n)=>{const h=H[i],x=c.textContent.trim(),ctl=c.querySelector('input,select,button,textarea,a');i+=c.colSpan;
+      if(n===T||c.colSpan>1){c.classList.add('c1');return;}
+      if(h&&/^Medida/i.test(h.textContent.trim())){c.classList.add(x&&x!=='—'?'md':'vz');return;}
+      const lb=h?h.textContent.trim():'';if(lb)c.dataset.l=lb;if(!ctl&&(!x||x==='—'))c.classList.add('vz');});});
+    w.classList.add('cel27');});}
 function m27(M){
   const rt27=route().r+'/'+route().s,T=[];
   $$('p.note,p.lead',M).forEach(p=>{const t=p.textContent.trim(),ld=p.classList.contains('lead');if(!t){p.remove();return;}
@@ -4364,6 +4389,7 @@ function render(){
   if(r==='financeiro'){aposFin();dreLive();igLive();}
   if(r==='custos')aposCustos();
   if(r==='contas')aposContas();
+  try{cel27($('#main'));}catch(e){console.error(e);}
   if(r==='vendas'&&s==='lancar'&&CAN)saleEditor($('#lanc'),novaVenda(),()=>{render();});
   if(r==='vendas'&&s==='lancar'&&!CAN)$('#lanc').innerHTML='<div class="empty">Seu acesso é somente leitura.</div>';
   applyLoja();
