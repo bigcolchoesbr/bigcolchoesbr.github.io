@@ -81,6 +81,7 @@ html[data-theme="light"][data-cor="roxo"]{--bg:#F3F2F4;--bg2:#ECE8F2;--line:rgba
 html[data-theme="dark"][data-cor="roxo"]{--bg:#110C1D;--bg2:#1E172E;--glass:rgba(38,30,58,.66);--glass-hi:rgba(61,54,79,.74);--glass-solid:#261E3A;--line:rgba(161,128,224,.19);--line-2:rgba(255,255,255,.08);--tx:#F5F4F2;--tx2:#CDCAD0;--tx3:#97949D;--gold:#A180E0;--gold-2:#B59AE9;--gold-tx:#B59AE9;--gold-soft:rgba(161,128,224,.16);--on-gold:#120C1F;--glow1:rgba(161,128,224,.15);--glow2:rgba(122,79,208,.12);--glow3:rgba(122,79,208,.17)}
 html[data-theme="light"][data-cor="grafite"]{--bg:#F6F3EF;--bg2:#F5ECE3;--line:rgba(29,31,34,.11);--line-2:rgba(29,31,34,.07);--tx:#1D1F22;--tx2:#58595B;--tx3:#6C6D6F;--gold:#E07A2E;--gold-2:#E8924E;--gold-tx:#9A592A;--gold-soft:rgba(224,122,46,.14);--on-gold:#1D1F22;--shadow:0 22px 50px -26px rgba(29,31,34,.35),0 1px 3px rgba(29,31,34,.08);--glow1:rgba(224,122,46,.2);--glow2:rgba(29,31,34,.07);--glow3:rgba(246,192,138,.26)}
 html[data-theme="dark"][data-cor="grafite"]{--bg:#121315;--bg2:#1F2123;--glass:rgba(40,42,45,.66);--glass-hi:rgba(63,65,67,.74);--glass-solid:#282A2D;--line:rgba(231,143,74,.19);--line-2:rgba(255,255,255,.08);--tx:#F5F4F2;--tx2:#D2CBC3;--tx3:#9E968D;--gold:#E78F4A;--gold-2:#EEA86A;--gold-tx:#EEA86A;--gold-soft:rgba(231,143,74,.16);--on-gold:#131416;--glow1:rgba(231,143,74,.15);--glow2:rgba(224,122,46,.12);--glow3:rgba(224,122,46,.17)}
+.quieto .tile,.quieto .appwrap{animation:none!important;opacity:1!important;transform:none!important}
 /* cartões de escolha das cores */
 .cors{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;padding:4px 0 14px}
 .corb{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;border:1.5px solid var(--line);background:var(--line-2);text-align:left;font-size:14px;font-weight:600;color:var(--tx)}
@@ -405,6 +406,6 @@ if(!/^(ouro|verde|cafe|azul|menta|turquesa|vinho|roxo|grafite)$/.test(c||''))c=d
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="analytics.js?v=4"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

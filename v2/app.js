@@ -230,9 +230,14 @@
       w.document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="v2/"]'); if (a) { e.preventDefault(); location.hash = 'pulso'; } }, true);
     } catch (e) { } });
   }
+  let pgAnt = '';
   function render() {
+    // mesma tela: mantém a posição (o Safari volta ao topo ao remontar) e não repete a animação de entrada
+    const pk = S.page + '|' + (S.appR || ''), mesma = pgAnt === pk, X = window.scrollX, Y = window.scrollY; pgAnt = pk;
+    root.classList.toggle('quieto', mesma); if (mesma) root.style.minHeight = root.offsetHeight + 'px';
     root.innerHTML = shell(S.page === 'estoque' ? pageEstoque() : S.page === 'config' ? pageConfig() : S.page === 'app' ? pageApp() : pagePulso());
     if (S.page === 'app') ligaFrame();
+    if (mesma) { void root.offsetHeight; window.scrollTo(X, Y); root.style.minHeight = ''; void root.offsetHeight; if (window.scrollY !== Y) window.scrollTo(X, Y); }
     if (S.scrollTo) { const el = $(S.scrollTo); S.scrollTo = null; if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }
     const tiles = root.querySelectorAll('.tile'); tiles.forEach((t, i) => t.style.animationDelay = (i * 45) + 'ms');
     requestAnimationFrame(() => root.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
