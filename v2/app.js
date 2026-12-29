@@ -71,19 +71,51 @@
   /* ---------- tema ---------- */
   const temaAtual = () => { try { return localStorage.getItem('bc2-tema') || 'auto'; } catch (e) { return 'auto'; } };
   function aplicaTema(m) {
-    try { localStorage.setItem('bc2-tema', m); } catch (e) { }
+    guarda('bc2-tema', m);
     const d = m === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m;
-    document.documentElement.setAttribute('data-theme', d); pintaCor(); if (S.D) render();
+    document.documentElement.setAttribute('data-theme', d); pintaCor(); repinta();
   }
-  /* cores: 'ouro' (preto e dourado) ou 'verde' (verde e champanhe). Sem escolha: escuro = ouro, claro = verde */
-  const CORES = [['verde', 'Verde e champanhe', '#153B2C', '#C5A66A'], ['ouro', 'Preto e dourado', '#0A0A0B', '#D4AF37']];
+  const guarda = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+  /* cores: 'ouro' (preto e dourado), 'verde' (verde e champanhe) e as paletas do sistema antigo. Sem escolha: escuro = ouro, claro = verde */
+  const CORES = [['verde', 'Verde e champanhe', '#153B2C', '#C5A66A'], ['ouro', 'Preto e dourado', '#0A0A0B', '#D4AF37'],
+    ['cafe', 'Café e dourado', '#241D10', '#D3A03A'], ['azul', 'Azul', '#0F1B2D', '#3B7DD8'], ['menta', 'Verde', '#10241A', '#2F9E62'], ['turquesa', 'Turquesa', '#0D2422', '#14998D'], ['vinho', 'Vinho', '#2A0F17', '#B33A55'], ['roxo', 'Roxo', '#1B1230', '#7A4FD0'], ['grafite', 'Grafite e laranja', '#1D1F22', '#E07A2E']];
   const corSalva = () => { try { const c = localStorage.getItem('bc2-cor'); return CORES.some(x => x[0] === c) ? c : null; } catch (e) { return null; } };
   const corEf = () => document.documentElement.getAttribute('data-cor');
   function pintaCor(c) {
     const h = document.documentElement; h.setAttribute('data-cor', c || corSalva() || (h.getAttribute('data-theme') === 'dark' ? 'ouro' : 'verde'));
     const bg = getComputedStyle(h).getPropertyValue('--bg').trim(); document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', bg));
   }
-  function aplicaCor(c) { try { localStorage.setItem('bc2-cor', c); } catch (e) { } pintaCor(c); if (S.D) render(); }
+  function aplicaCor(c) { guarda('bc2-cor', c); pintaCor(c); repinta(); }
+  /* troca as cores sem redesenhar a tela: nada do que estiver sendo digitado se perde (inclusive dentro dos módulos) */
+  function repinta() {
+    if (!S.D) return; const f = $('#v1f');
+    if (f) { try { const w = f.contentWindow, t = temaEf(); w.document.documentElement.dataset.cor = corEf(); if (w.aplicaTema) { w.EMBT = t === 'dark' ? 'escuro' : 'claro'; w.aplicaTema(); } f.dataset.t = t + corEf(); } catch (e) { } }
+    if (S.page === 'config' && !S.cfgEdit) render();
+  }
+  /* aparência igual em todos os aparelhos: fica no banco (cfg/aparencia); o localStorage é só a cópia para abrir já na cor certa */
+  let apTs = '', apSalvando = 0;
+  async function salvaAparencia() {
+    const data = { cor: corSalva(), tema: temaAtual(), hero: S.hero, ts: new Date().toISOString() }; apTs = data.ts;
+    if (!sb) return; apSalvando++;
+    try { const { error } = await sb.from('docs').upsert({ colecao: 'cfg', id: 'aparencia', data, updated_at: data.ts, updated_by: S.user && S.user.email }); if (error) throw error; }
+    catch (e) { toast('Mudou só neste aparelho: não consegui salvar para os outros.', true); }
+    finally { apSalvando--; }
+  }
+  function recebeAparencia(a) {
+    if (!a || apSalvando || !a.ts || a.ts === apTs) return; apTs = a.ts;
+    if (CORES.some(x => x[0] === a.cor) && a.cor !== corSalva()) aplicaCor(a.cor);
+    if (['auto', 'dark', 'light'].includes(a.tema) && a.tema !== temaAtual()) aplicaTema(a.tema);
+    if (['lucro', 'fat'].includes(a.hero) && a.hero !== S.hero) { S.hero = a.hero; guarda('bc2-hero', a.hero); if (S.D && (S.page === 'pulso' || (S.page === 'config' && !S.cfgEdit)) && !$('#sheet.on') && !$('#cmd.on')) render(); }
+  }
+  async function buscaAparencia() {
+    if (!sb || document.hidden) return;
+    try { const { data } = await sb.from('docs').select('data').eq('colecao', 'cfg').eq('id', 'aparencia').maybeSingle(); if (data) recebeAparencia(data.data); } catch (e) { }
+  }
+  function ligaAparencia() {
+    if (!sb) return;
+    try { sb.channel('aparencia').on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'id=eq.aparencia' }, p => { if (p.new && p.new.colecao === 'cfg') recebeAparencia(p.new.data); }).subscribe(); } catch (e) { }
+    document.addEventListener('visibilitychange', buscaAparencia); window.addEventListener('online', buscaAparencia); setInterval(buscaAparencia, 120000);
+  }
   pintaCor();
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (temaAtual() === 'auto') aplicaTema('auto'); });
 
@@ -125,6 +157,7 @@
       if (error) return login('E-mail ou senha não conferem.'); S.user = data.user; abrir(); };
   }
   function start() {
+    recebeAparencia(S.D.cfg.find(x => x.id === 'aparencia')); ligaAparencia();
     const h = (location.hash || '').slice(1); if (PAGES.includes(h)) S.page = h; else if (h.startsWith('app/')) { S.page = 'app'; S.appR = h.slice(4) || 'vendas'; }
     render();
     window.addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'pulso'; if (h.startsWith('app/')) { const r = h.slice(4) || 'vendas'; if (S.page !== 'app' || r !== S.appR) abreApp(r); return; } if (h !== S.page && PAGES.includes(h)) { S.page = h; render(); window.scrollTo({ top: 0 }); } });
@@ -431,7 +464,7 @@
     const inp = (k, u) => '<input class="cfi" data-k="' + k + '" value="' + esc(val(k)) + '"' + (ed ? '' : ' disabled') + ' inputmode="' + (u === 'mês' || u === 'lista' ? 'text' : 'decimal') + '">';
     let h = '<section class="hello"><div><h2>Configurações</h2><p>Tudo que muda o jeito do sistema calcular, num lugar só.</p></div>'
       + (ed ? '<div style="display:flex;gap:8px"><button class="chip" data-cfgcancel style="padding:9px 14px">Cancelar</button><button class="pbtn" data-cfgsave>Salvar</button></div>' : '<button class="pbtn" data-cfgedit>' + ic('edit') + 'Editar</button>') + '</section><div class="bento">';
-    h += '<article class="tile glass c6"><div class="th">' + ic('moon', 'ic') + '<h3>Aparência</h3><span class="sp chip">só neste aparelho</span></div>'
+    h += '<article class="tile glass c6"><div class="th">' + ic('moon', 'ic') + '<h3>Aparência</h3><span class="sp chip">em todos os aparelhos</span></div>'
       + '<div class="cfr" style="padding-bottom:8px"><div><b>Cores do sistema</b><span>muda na hora, em todas as telas</span></div></div><div class="cors" role="group" aria-label="Cores do sistema">' + CORES.map(x => '<button class="corb' + (corEf() === x[0] ? ' on' : '') + '" data-cor-set="' + x[0] + '" aria-pressed="' + (corEf() === x[0]) + '"><i style="background:linear-gradient(135deg,' + x[2] + ' 50%,' + x[3] + ' 50%)"></i><span style="margin:0;font-size:14px;color:inherit">' + x[1] + (corEf() === x[0] ? '<small>em uso</small>' : '') + '</span></button>').join('') + '</div>'
       + '<div class="cfr"><div><b>Modo da tela</b><span>Auto acompanha o modo claro/escuro do aparelho</span></div><div class="seg" style="min-width:230px">' + [['auto', 'Auto'], ['dark', 'Escuro'], ['light', 'Claro']].map(x => '<button data-tema="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>'
       + '<div class="cfr"><div><b>Número de abertura do Pulso</b><span>o que aparece grande ao abrir</span></div><div class="seg" style="min-width:230px">' + [['lucro', 'Lucro'], ['fat', 'Faturamento']].map(x => '<button data-hero="' + x[0] + '" class="' + (S.hero === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div></article>';
@@ -475,8 +508,8 @@
     MODS.forEach(m => it.push({ g: 'Módulos', ic: m[0], t: m[1], s: m[3], run: () => abreApp(m[2]) }));
     it.push({ g: 'Telas', ic: 'gear', t: 'Configurações', run: () => go('config') });
     it.push({ g: 'Ações', ic: 'plus', t: 'Nova venda', run: () => abreApp('vendas-lancar') });
-    [['auto', 'Tema: acompanhar o aparelho'], ['dark', 'Tema: escuro'], ['light', 'Tema: claro']].forEach(x => it.push({ g: 'Ações', ic: 'moon', t: x[1], run: () => aplicaTema(x[0]) }));
-    CORES.forEach(x => it.push({ g: 'Ações', ic: 'moon', t: 'Cores: ' + x[1].toLowerCase(), run: () => aplicaCor(x[0]) }));
+    [['auto', 'Tema: acompanhar o aparelho'], ['dark', 'Tema: escuro'], ['light', 'Tema: claro']].forEach(x => it.push({ g: 'Ações', ic: 'moon', t: x[1], run: () => { aplicaTema(x[0]); salvaAparencia(); } }));
+    CORES.forEach(x => it.push({ g: 'Ações', ic: 'moon', t: 'Cores: ' + x[1].toLowerCase(), run: () => { aplicaCor(x[0]); salvaAparencia(); } }));
     S.D.produtos.forEach(p => it.push({ g: 'Produtos', ic: 'estoque', t: tc(p.nome) + ' ' + B.medP(p), s: B.grupoCat(p.cat), run: () => sheetProd(p.id) }));
     const cl = new Map(); S.D.vendas.forEach(v => { if (v.cliente) cl.set(semAc(v.cliente), v.cliente); });
     [...cl.values()].forEach(c => it.push({ g: 'Clientes', ic: 'user', t: tc(c), run: () => sheetCliente(c) }));
@@ -499,12 +532,12 @@
     const t = e.target.closest('[data-app],[data-cfgedit],[data-cfgcancel],[data-cfgsave],[data-tema],[data-cor-set],[data-cond],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
     if (!t) return; const D = t.dataset;
     if (D.app) { e.preventDefault(); return abreApp(D.app); }
-    if (D.tema) return aplicaTema(D.tema);
-    if (D.corSet) return aplicaCor(D.corSet);
+    if (D.tema) { aplicaTema(D.tema); salvaAparencia(); return; }
+    if (D.corSet) { aplicaCor(D.corSet); salvaAparencia(); return; }
     if (D.cond) return salvaCond(D.cond === '1');
     if ('sair' in D) { sb.auth.signOut().then(() => location.reload()); return; }
     if (D.mes) { let ym = S.ym; ym = +D.mes < 0 ? B.prevYM(ym) : nextYM(ym); if (ym > B.today().slice(0, 7)) return; S.ym = ym; return render(); }
-    if (D.hero) { S.hero = D.hero; try { localStorage.setItem('bc2-hero', D.hero); } catch (x) { } return render(); }
+    if (D.hero) { S.hero = D.hero; guarda('bc2-hero', D.hero); salvaAparencia(); return render(); }
     if ('cmd' in D) { e.preventDefault(); return openCmd(); }
     if (D.ci != null) return runCmd(+D.ci);
     if ('close' in D || t.id === 'scrim') { closeSheet(); closeCmd(); return; }
