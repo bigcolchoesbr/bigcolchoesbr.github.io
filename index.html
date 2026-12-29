@@ -1447,7 +1447,7 @@ html.embed .ph{margin-top:0}
 
 <script>(function(){try{var q=new URLSearchParams(location.search),h=location.hash||'';
  if(!q.get('embed')&&!q.get('classico')&&/type=recovery|error_code=|error=/.test(h)&&!window.__SEED){location.replace('v2/'+h);return;}
- if(!q.get('embed')&&!q.get('classico')&&!/access_token|error|type=|code=/.test(h+location.search)&&!window.__SEED){var r=h.slice(1);location.replace('v2/'+(r&&r!=='resumo'?'#app/'+r:'#pulso'));return;}
+ if(!q.get('embed')&&!q.get('classico')&&!/access_token|error|type=|code=/.test(h+location.search)&&!window.__SEED){var r=h.slice(1);location.replace('v2/#app/'+(r||'resumo'));return;}
  if(q.get('embed')){document.documentElement.classList.add('embed');var cr=q.get('c');if(/^(ouro|verde|cafe|azul|menta|turquesa|vinho|roxo|grafite)$/.test(cr||''))document.documentElement.dataset.cor=cr;window.EMBT=q.get('t')==='dark'?'escuro':q.get('t')==='light'?'claro':'auto';}}catch(e){}})();</script>
 <div id="shell">
   <aside id="side" aria-label="Menu principal">
@@ -4354,6 +4354,7 @@ function cel27(root){if(!root||!matchMedia('(max-width:860px)').matches)return;
       if(h&&/^Medida/i.test(h.textContent.trim())){c.classList.add(x&&x!=='—'?'md':'vz');return;}
       const lb=h?h.textContent.trim():'';if(lb)c.dataset.l=lb;if(!ctl&&(!x||x==='—'))c.classList.add('vz');});});
     w.classList.add('cel27');});}
+addEventListener('resize',()=>{clearTimeout(cel27.t);cel27.t=setTimeout(()=>{if(cel27.w===innerWidth)return;cel27.w=innerWidth;$$('#main .tw').forEach(w=>w.classList.remove('cel27','lg27','wr27'));cel27($('#main'));},150);});
 function m27(M){
   const rt27=route().r+'/'+route().s,T=[];
   $$('p.note,p.lead',M).forEach(p=>{const t=p.textContent.trim(),ld=p.classList.contains('lead');if(!t){p.remove();return;}

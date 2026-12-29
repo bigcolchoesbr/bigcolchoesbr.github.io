@@ -26,6 +26,7 @@
 
   /* ---------- ícones (traço, 24×24) ---------- */
   const IC = {
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     pulso: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
     estoque: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
     vendas: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
@@ -64,7 +65,7 @@
   const ic = (k, cls) => '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (IC[k] || IC.grid) + '</svg>';
 
   /* ---------- estado ---------- */
-  const S = { D: null, ym: B.today().slice(0, 7), hero: 'lucro', page: 'pulso', user: null, estF: '', estQ: '', sim: { desconto: 0, reajuste: 0, pixShare: null } };
+  const S = { D: null, ym: B.today().slice(0, 7), hero: 'lucro', page: 'app', appR: 'resumo', user: null, estF: '', estQ: '', sim: { desconto: 0, reajuste: 0, pixShare: null } };
   try { const h = localStorage.getItem('bc2-hero'); if (h) S.hero = h; } catch (e) { }
   let sb = null;
 
@@ -140,7 +141,7 @@
   async function confereVersao() {
     try {
       const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), n = +(t.match(/app\.js\?v=(\d+)/) || [])[1] || 0;
-      if (n > VER && sessionStorage.getItem('bc2-ver') !== String(n)) { sessionStorage.setItem('bc2-ver', String(n)); location.replace(location.pathname + '?n=' + n + location.hash); }
+      if (n > VER && sessionStorage.getItem('bc2-ver') !== String(n)) { sessionStorage.setItem('bc2-ver', String(n)); sessionStorage.setItem('bc2-fica', '1'); location.replace(location.pathname + '?n=' + n + location.hash); }
     } catch (e) { }
   }
 
@@ -183,9 +184,12 @@
   }
   function start() {
     recebeAparencia(S.D.cfg.find(x => x.id === 'aparencia')); ligaAparencia();
-    const h = (location.hash || '').slice(1); if (PAGES.includes(h)) S.page = h; else if (h.startsWith('app/')) { S.page = 'app'; S.appR = h.slice(4) || 'vendas'; }
+    /* abre sempre no Resumo (pedido do Iago); só recarregar a página mantém a tela em que ele estava */
+    let fica = false; try { fica = sessionStorage.getItem('bc2-fica') === '1'; sessionStorage.removeItem('bc2-fica'); const nv = performance.getEntriesByType('navigation')[0]; if (nv && nv.type === 'reload') fica = true; } catch (e) {}
+    if (!fica) history.replaceState(null, '', '#app/resumo');
+    const h = (location.hash || '').slice(1); if (PAGES.includes(h)) S.page = h; else if (h.startsWith('app/')) { S.page = 'app'; S.appR = h.slice(4) || 'resumo'; }
     render();
-    window.addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'pulso'; if (h.startsWith('app/')) { const r = h.slice(4) || 'vendas'; if (/^perfil/.test(r)) return go('config'); if (S.page !== 'app' || r !== S.appR) abreApp(r); return; } if (h !== S.page && PAGES.includes(h)) { S.page = h; render(); window.scrollTo({ top: 0 }); } });
+    window.addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'app/resumo'; if (h.startsWith('app/')) { const r = h.slice(4) || 'vendas'; if (/^perfil/.test(r)) return go('config'); if (S.page !== 'app' || r !== S.appR) abreApp(r); return; } if (h !== S.page && PAGES.includes(h)) { S.page = h; render(); window.scrollTo({ top: 0 }); } });
   }
 
   /* ---------- casca ---------- */
@@ -209,7 +213,7 @@
   /* menu: ordem e itens escondidos em cfg/menu27 {ord:[ids e '#Grupo'], oc:[ids]} */
   const NAVX = { pulso: ['pulso', 'Pulso'], estoqueint: ['estoque', 'Estoque inteligente'] };
   const navId = m => appBase(m[2]);
-  const NAVD = () => { const o = ['pulso', navId(MODS[0]), 'estoqueint']; let g = ''; MODS.slice(1).forEach(m => { if (m[4] !== g) { g = m[4]; o.push('#' + g); } o.push(navId(m)); }); return o; };
+  const NAVD = () => { const o = [navId(MODS[0]), 'pulso', 'estoqueint']; let g = ''; MODS.slice(1).forEach(m => { if (m[4] !== g) { g = m[4]; o.push('#' + g); } o.push(navId(m)); }); return o; };
   const cfgDoc = id => S.D.cfg.find(x => x.id === id) || {};
   function menuEst(src) {
     const c = src || cfgDoc('menu27'), d = NAVD(), o = (c.ord || []).filter((k, n, a) => d.includes(k) && a.indexOf(k) === n);
@@ -248,8 +252,8 @@
   }
   function tabbar() {
     const on = k => (k === S.page || (S.page === 'app' && appBase(S.appR) === k)) ? 'on' : '';
-    return [['pulso', 'Pulso', 'pulso', '#pulso', ''], ['vendas', 'Vendas', 'vendas', '#app/vendas', 'vendas'], ['estoque', 'Estoque', 'estoque', '#estoque', ''], ['contas', 'Contas', 'contas', '#app/' + CT, CT]]
-      .map(x => '<a href="' + x[3] + '"' + (x[4] ? ' data-app="' + x[4] + '"' : ' data-page="' + x[0] + '"') + ' class="' + on(x[0]) + '">' + ic(x[2]) + x[1] + '</a>').join('') + '<a data-sheet="menu" class="' + (S.page === 'config' || (S.page === 'app' && !['vendas', 'contas'].includes(appBase(S.appR))) ? 'on' : '') + '">' + ic('grid') + 'Menu</a>';
+    return [['resumo', 'Resumo', 'grid', '#app/resumo', 'resumo'], ['vendas', 'Vendas', 'vendas', '#app/vendas', 'vendas'], ['estoque', 'Estoque', 'estoque', '#estoque', ''], ['contas', 'Contas', 'contas', '#app/' + CT, CT]]
+      .map(x => '<a href="' + x[3] + '"' + (x[4] ? ' data-app="' + x[4] + '"' : ' data-page="' + x[0] + '"') + ' class="' + on(x[0]) + '">' + ic(x[2]) + x[1] + '</a>').join('') + '<a data-sheet="menu" class="' + (S.page === 'config' || S.page === 'pulso' || (S.page === 'app' && !['resumo', 'vendas', 'contas'].includes(appBase(S.appR))) ? 'on' : '') + '">' + ic('menu') + 'Menu</a>';
   }
   function pageApp() { return '<div class="appwrap glass"><iframe id="v1f" title="' + esc(titulo()) + '" src="' + V1 + '?embed=1&t=' + temaEf() + '&c=' + corEf() + '&n=' + VER + '#' + esc(S.appR) + '"></iframe></div>'; }
   /* troca de módulo sem recarregar a tela */
@@ -710,7 +714,7 @@
     if (D.sheet === 'dre') return openSheet(sheetDRE());
     if (D.sheet === 'vendascb') { const C = B.cfg(S.D), P = B.pedidos(S.D, C, B.vendasMes(S.D, S.ym).filter(v => B.ehCB(B.catDe(S.D, v)))); return openSheet(sheetVendas('Colchões e bases', mesNome(S.ym) + ' · ' + P.length + ' vendas · ticket ' + brl(P.length ? P.reduce((a, g) => a + g.fat, 0) / P.length : 0) + ' · só os itens de colchão e base', P)); }
     if (D.sheet === 'attach') return openSheet(sheetAttach());
-    if (D.sheet === 'menu') return openSheet('<h2>Menu</h2><div class="sub">Big Colchões · Gestão 2027</div><div class="mods" style="grid-template-columns:1fr 1fr">' + menuEst().ord.filter(k => k[0] !== '#' && k !== 'pulso' && !menuEst().oc.includes(k)).map(k => { if (NAVX[k]) return '<a class="mod" href="#estoque" data-page="estoque">' + ic('estoque') + '<b>Estoque inteligente</b><span>Giro e compras</span></a>'; const m = MODS.find(x => navId(x) === k); return '<a class="mod" href="#app/' + m[2] + '" data-app="' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>' + m[3] + '</span></a>'; }).join('') + '<a class="mod" href="#config" data-page="config">' + ic('gear') + '<b>Configurações</b><span>Aparência, loja e menu</span></a>' + '</div>');
+    if (D.sheet === 'menu') return openSheet('<h2>Menu</h2><div class="sub">Big Colchões · Gestão 2027</div><div class="mods" style="grid-template-columns:1fr 1fr">' + menuEst().ord.filter(k => k[0] !== '#' && k !== 'resumo' && !menuEst().oc.includes(k)).map(k => { if (k === 'pulso') return '<a class="mod" href="#pulso" data-page="pulso">' + ic('pulso') + '<b>Pulso</b><span>Lucro, metas e alertas</span></a>'; if (NAVX[k]) return '<a class="mod" href="#estoque" data-page="estoque">' + ic('estoque') + '<b>Estoque inteligente</b><span>Giro e compras</span></a>'; const m = MODS.find(x => navId(x) === k); return '<a class="mod" href="#app/' + m[2] + '" data-app="' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>' + m[3] + '</span></a>'; }).join('') + '<a class="mod" href="#config" data-page="config">' + ic('gear') + '<b>Configurações</b><span>Aparência, loja e menu</span></a>' + '</div>');
     if (D.sheet === 'gmroi') return openSheet(sheetGmroi());
     if (D.cfgedit != null) { S.cfgEdit = true; return render(); }
     if (D.cfgcancel != null) { S.cfgEdit = false; S.cf = null; return render(); }
