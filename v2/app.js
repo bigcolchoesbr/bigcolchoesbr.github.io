@@ -435,11 +435,20 @@
       + '<div class="cfr" style="padding-bottom:8px"><div><b>Cores do sistema</b><span>muda na hora, em todas as telas</span></div></div><div class="cors" role="group" aria-label="Cores do sistema">' + CORES.map(x => '<button class="corb' + (corEf() === x[0] ? ' on' : '') + '" data-cor-set="' + x[0] + '" aria-pressed="' + (corEf() === x[0]) + '"><i style="background:linear-gradient(135deg,' + x[2] + ' 50%,' + x[3] + ' 50%)"></i><span style="margin:0;font-size:14px;color:inherit">' + x[1] + (corEf() === x[0] ? '<small>em uso</small>' : '') + '</span></button>').join('') + '</div>'
       + '<div class="cfr"><div><b>Modo da tela</b><span>Auto acompanha o modo claro/escuro do aparelho</span></div><div class="seg" style="min-width:230px">' + [['auto', 'Auto'], ['dark', 'Escuro'], ['light', 'Claro']].map(x => '<button data-tema="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>'
       + '<div class="cfr"><div><b>Número de abertura do Pulso</b><span>o que aparece grande ao abrir</span></div><div class="seg" style="min-width:230px">' + [['lucro', 'Lucro'], ['fat', 'Faturamento']].map(x => '<button data-hero="' + x[0] + '" class="' + (S.hero === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div></article>';
+    const cOn = (S.D.cfg.find(x => x.id === 'condcfg') || {}).on !== false;
+    h += '<article class="tile glass c6"><div class="th">' + ic('package', 'ic') + '<h3>Funções opcionais</h3><span class="sp chip">em teste</span></div>'
+      + '<div class="cfr"><div><b>Condição das peças</b><span>marcar no Estoque o que é mostruário ou tem avaria. Desligar só esconde: nada é apagado</span></div><div class="seg" style="min-width:170px">' + [['1', 'Ligado', cOn], ['0', 'Desligado', !cOn]].map(x => '<button data-cond="' + x[0] + '" aria-pressed="' + x[2] + '" class="' + (x[2] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div></article>';
     CFG_CAMPOS.forEach(g => { h += '<article class="tile glass c6"><div class="th">' + ic(g[1], 'ic') + '<h3>' + g[0] + '</h3>' + (ed ? '' : '<span class="sp chip">' + ic('lock', '').replace('<svg ', '<svg style="width:11px;height:11px;vertical-align:-1px;margin-right:4px" ') + 'travado</span>') + '</div>'
       + g[2].map(f => '<div class="cfr"><div><b>' + f[1] + '</b><span>' + esc(f[3]) + '</span></div><label class="cfu">' + inp(f[0], f[2]) + '<i>' + (f[2] === 'lista' || f[2] === 'mês' ? '' : f[2]) + '</i></label></div>').join('') + '</article>'; });
     h += '<article class="tile glass c12"><div class="th">' + ic('grid', 'ic') + '<h3>Mais ajustes</h3></div><div class="mods">'
       + [['user', 'Perfil e senha', 'perfil'], ['grid', 'Ordem do menu', 'perfil'], ['layers', 'Quadros do resumo', 'resumo'], ['card', 'Maquininhas e taxas', 'perfil'], ['tabela', 'Dados da loja e logo', 'perfil'], ['receipt', 'Custos diversos', 'diversos']].map(m => '<a class="mod" href="#app/' + m[2] + '" data-app="' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>abrir</span></a>').join('') + '</div></article>';
     return h + '</div>';
+  }
+  async function salvaCond(on) {
+    const data = { on };
+    if (sb) { const { error } = await sb.from('docs').upsert({ colecao: 'cfg', id: 'condcfg', data, updated_at: new Date().toISOString(), updated_by: S.user && S.user.email }); if (error) return toast('Não salvou: ' + error.message, true); }
+    const i = S.D.cfg.findIndex(x => x.id === 'condcfg'), o = { id: 'condcfg', on }; if (i >= 0) S.D.cfg[i] = o; else S.D.cfg.push(o);
+    render(); toast(on ? 'Condição das peças ligada. Use em Estoque e entradas.' : 'Condição das peças desligada.');
   }
   async function salvaConfig() {
     const novo = {}; let erro = '';
@@ -487,11 +496,12 @@
 
   /* ---------- eventos ---------- */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-app],[data-cfgedit],[data-cfgcancel],[data-cfgsave],[data-tema],[data-cor-set],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
+    const t = e.target.closest('[data-app],[data-cfgedit],[data-cfgcancel],[data-cfgsave],[data-tema],[data-cor-set],[data-cond],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
     if (!t) return; const D = t.dataset;
     if (D.app) { e.preventDefault(); return abreApp(D.app); }
     if (D.tema) return aplicaTema(D.tema);
     if (D.corSet) return aplicaCor(D.corSet);
+    if (D.cond) return salvaCond(D.cond === '1');
     if ('sair' in D) { sb.auth.signOut().then(() => location.reload()); return; }
     if (D.mes) { let ym = S.ym; ym = +D.mes < 0 ? B.prevYM(ym) : nextYM(ym); if (ym > B.today().slice(0, 7)) return; S.ym = ym; return render(); }
     if (D.hero) { S.hero = D.hero; try { localStorage.setItem('bc2-hero', D.hero); } catch (x) { } return render(); }
