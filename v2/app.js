@@ -56,6 +56,9 @@
     card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
   };
   const ic = (k, cls) => '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (IC[k] || IC.grid) + '</svg>';
@@ -112,9 +115,9 @@
       if (error) return login('E-mail ou senha não conferem.'); S.user = data.user; abrir(); };
   }
   function start() {
-    const h = (location.hash || '').slice(1); if (h === 'estoque' || h === 'pulso') S.page = h;
+    const h = (location.hash || '').slice(1); if (['pulso','estoque','config'].includes(h)) S.page = h;
     render();
-    window.addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'pulso'; if (h !== S.page && (h === 'estoque' || h === 'pulso')) { S.page = h; render(); } });
+    window.addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'pulso'; if (h !== S.page && ['pulso','estoque','config'].includes(h)) { S.page = h; render(); } });
   }
 
   /* ---------- casca ---------- */
@@ -130,20 +133,21 @@
       + '<div class="brand"><img src="logo.png" alt=""><div><b>Big Colchões</b><small>Gestão 2027</small></div></div>'
       + '<nav class="nav">' + nav('pulso', 'Pulso', 'pulso') + nav('estoque', 'Estoque inteligente', 'estoque')
       + '<div class="sec">No sistema atual</div>' + MODS.map(m => '<a href="' + V1 + '#' + m[2] + '">' + ic(m[0]) + m[1] + ic('ext', 'ext') + '</a>').join('') + '</nav>'
-      + '<div class="foot"><div class="seg" role="group" aria-label="Tema">' + [['auto', 'Auto'], ['dark', 'Escuro'], ['light', 'Claro']].map(x => '<button data-tema="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>'
+      + '<div class="foot"><nav class="nav">' + nav('config', 'Configurações', 'gear') + '</nav>'
       + '<div class="who"><span>' + nome + '</span>' + (sb ? '<button data-sair>Sair</button>' : '') + '</div></div>'
       + '</div></aside><main>'
-      + '<header class="top glass"><h1>' + (S.page === 'estoque' ? 'Estoque inteligente' : 'Pulso') + ' <span>· Big Colchões</span></h1>'
+      + '<header class="top glass"><h1>' + ({ estoque: 'Estoque inteligente', config: 'Configurações' }[S.page] || 'Pulso') + ' <span>· Big Colchões</span></h1>'
       + '<div class="mpick"><button data-mes="-1" aria-label="Mês anterior">' + ic('left') + '</button><span>' + mesNome(S.ym) + '</span><button data-mes="1" aria-label="Próximo mês"' + (S.ym >= B.today().slice(0, 7) ? ' disabled style="opacity:.3"' : '') + '>' + ic('right') + '</button></div>'
       + '<button class="kbtn" data-cmd>' + ic('search') + '<span class="t">Buscar produto, cliente, tela…</span><kbd>⌘K</kbd></button>'
       + '<a class="pbtn" href="' + V1 + '#vendas">' + ic('plus') + '<span class="t">Nova venda</span></a></header>'
       + body + '</main></div>'
-      + '<nav class="tabbar glass">' + [['pulso', 'Pulso', 'pulso', '#pulso'], ['estoque', 'Estoque', 'estoque', '#estoque'], ['vendas', 'Vendas', 'vendas', V1 + '#vendas'], ['contas', 'Contas', 'contas', V1 + '#contas-' + B.today().slice(0, 4)], ['mais', 'Buscar', 'search', '']].map(x => '<a ' + (x[3] ? 'href="' + x[3] + '"' : 'data-cmd') + ' class="' + (S.page === x[0] ? 'on' : '') + '">' + ic(x[2]) + x[1] + '</a>').join('') + '</nav>'
+      + '<nav class="tabbar glass">' + [['pulso', 'Pulso', 'pulso', '#pulso'], ['estoque', 'Estoque', 'estoque', '#estoque'], ['vendas', 'Vendas', 'vendas', V1 + '#vendas'], ['contas', 'Contas', 'contas', V1 + '#contas-' + B.today().slice(0, 4)], ['config', 'Ajustes', 'gear', '#config']].map(x => '<a ' + (x[3] ? 'href="' + x[3] + '"' : 'data-cmd') + ' class="' + (S.page === x[0] ? 'on' : '') + '">' + ic(x[2]) + x[1] + '</a>').join('') + '</nav>'
       + '<div class="scrim" id="scrim"></div><aside class="sheet glass" id="sheet" aria-modal="true" role="dialog"></aside>'
       + '<div class="cmd glass" id="cmd" role="dialog" aria-label="Busca"><input id="cmdq" placeholder="Buscar produto, cliente, tela ou ação…" autocomplete="off"><ul id="cmdl"></ul></div>';
   }
   function render() {
-    root.innerHTML = shell(S.page === 'estoque' ? pageEstoque() : pagePulso());
+    root.innerHTML = shell(S.page === 'estoque' ? pageEstoque() : S.page === 'config' ? pageConfig() : pagePulso());
+    if (S.scrollTo) { const el = $(S.scrollTo); S.scrollTo = null; if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }
     const tiles = root.querySelectorAll('.tile'); tiles.forEach((t, i) => t.style.animationDelay = (i * 45) + 'ms');
     requestAnimationFrame(() => root.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
   }
@@ -208,12 +212,12 @@
     const dv = (a, b, inv) => { if (!b || a == null) return '<span>—</span>'; const v = a / b - 1; if (Math.abs(v) < 0.005) return '<span>igual a ' + MES[+ymP.slice(5, 7) - 1] + '</span>'; return '<span class="' + ((v > 0) !== !!inv ? 'up' : 'dn') + '">' + (v > 0 ? '▲ ' : '▼ ') + pct(Math.abs(v)) + ' vs ' + MES[+ymP.slice(5, 7) - 1].slice(0, 3) + '</span>'; };
     const dpt = (a, b) => (a == null || b == null) ? '<span>—</span>' : '<span class="' + (a >= b ? 'up' : 'dn') + '">' + (a >= b ? '▲ ' : '▼ ') + nbr(Math.abs(a - b) * 100, 0) + ' pontos</span>';
     h += '</div><div class="minis" style="margin:16px 0">'
-      + mini('Ticket médio', brl0(st.tk), dv(st.tk, stP.tk), st.ped + ' vendas')
-      + mini('Ticket colchão + base', brl0(st.tkCB), dv(st.tkCB, stP.tkCB), st.pedCB + ' vendas')
-      + mini('Peças por venda', nbr(st.ipv, 1), dv(st.ipv, stP.ipv))
-      + mini('Margem das vendas', pct(st.pm), dpt(st.pm, stP.pm), 'antes dos custos fixos')
-      + mini('Colchão levou base', at.base == null ? '—' : pct(at.base), dpt(at.base, atP.base), at.n + ' colchões vendidos')
-      + mini('Saldo do Split', brl0(sp.saldo), '<span>' + brl0(sp.usado) + ' já usados</span>')
+      + mini('Ticket médio', brl0(st.tk), dv(st.tk, stP.tk), st.ped + ' vendas', 'data-go="vendas"')
+      + mini('Ticket colchão + base', brl0(st.tkCB), dv(st.tkCB, stP.tkCB), st.pedCB + ' vendas', 'data-sheet="vendascb"')
+      + mini('Peças por venda', nbr(st.ipv, 1), dv(st.ipv, stP.ipv), '', 'data-go="vendas"')
+      + mini('Margem das vendas', pct(st.pm), dpt(st.pm, stP.pm), 'antes dos custos fixos', 'data-go="vendas"')
+      + mini('Colchão levou base', at.base == null ? '—' : pct(at.base), dpt(at.base, atP.base), at.n + ' colchões vendidos', 'data-sheet="attach"')
+      + mini('Saldo do Split', brl0(sp.saldo), '<span>' + brl0(sp.usado) + ' já usados</span>', '', 'data-go="v1:split"')
       + '</div><div class="bento">';
 
     /* 6. erosão por forma de pagamento */
@@ -245,7 +249,7 @@
       + MODS.map(m => '<a class="mod" href="' + V1 + '#' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>' + m[3] + '</span></a>').join('') + '</div></article>';
     return h + '</div>';
   }
-  const mini = (k, v, d, s) => '<div class="tile glass mini"><small>' + esc(k) + '</small><b class="num">' + v + '</b>' + d + (s ? '<span>' + esc(s) + '</span>' : '') + '</div>';
+  const mini = (k, v, d, s, at) => '<div class="tile glass mini' + (at ? ' click' : '') + '"' + (at ? ' ' + at + ' role="button" tabindex="0"' : '') + '><small>' + esc(k) + '</small><b class="num">' + v + '</b>' + d + (s ? '<span>' + esc(s) + '</span>' : '') + '</div>';
   function simOut() {
     const r = B.simular(S.D, S.ym, S.sim), d = B.dre(S.D, S.ym);
     return '<small>Lucro operacional simulado</small><b class="num">' + brl0(r.lop) + '</b><div style="font-size:12.5px;margin-top:4px;color:' + (r.delta >= 0 ? 'var(--ok)' : 'var(--bad)') + '">' + (r.delta >= 0 ? '+ ' : '− ') + brl0(Math.abs(r.delta)) + ' contra o real (' + brl0(d.lop) + ')</div>';
@@ -276,23 +280,25 @@
     const D = S.D, C = B.cfg(D), E = B.estoque(D);
     const parado = E.L.filter(x => x.est > 0 && x.diasSem != null && x.diasSem > 60), semVenda = E.L.filter(x => x.est > 0 && x.diasSem == null);
     let L = E.L.slice();
-    if (S.estF) L = L.filter(x => (x.abc + (x.xyz === '–' ? 'Z' : x.xyz)) === S.estF || (S.estF === 'parado' && x.est > 0 && (x.diasSem == null || x.diasSem > 60)) || (S.estF === 'comprar' && x.sugestao > 0));
+    const FIL = { parado: x => x.est > 0 && x.diasSem != null && x.diasSem > 60, nunca: x => x.est > 0 && x.diasSem == null, comprar: x => x.sugestao > 0, estoque: x => x.est > 0 };
+    if (S.estF) L = L.filter(x => FIL[S.estF] ? FIL[S.estF](x) : (x.abc + (x.xyz === '–' ? 'Z' : x.xyz)) === S.estF);
     if (S.estQ) { const q = semAc(S.estQ); L = L.filter(x => semAc(x.nome + ' ' + x.med + ' ' + x.cat).includes(q)); }
-    L.sort((a, b) => b.marg90 - a.marg90 || b.est - a.est);
+    if (S.estF === 'estoque' || S.estF === 'parado' || S.estF === 'nunca') L.sort((a, b) => b.custoEst - a.custoEst); else if (S.estF === 'comprar') L.sort((a, b) => b.sugestao - a.sugestao || b.marg90 - a.marg90); else L.sort((a, b) => b.marg90 - a.marg90 || b.est - a.est);
     let h = '<section class="hello"><div><h2>Estoque inteligente</h2><p>Quanto dinheiro está parado, o que gira e o que pedir à fábrica.</p></div></section>';
     h += '<div class="minis" style="margin-bottom:16px">'
-      + mini('Custo em estoque', brl0(E.custoTotal), '<span>' + E.L.reduce((a, x) => a + Math.max(0, x.est), 0) + ' peças</span>')
-      + mini('GMROI (90 dias)', E.gmroi == null ? '—' : nbr(E.gmroi, 2), '<span>margem por real parado</span>')
-      + mini('Parado > 60 dias', brl0(parado.reduce((a, x) => a + x.custoEst, 0)), '<span>' + parado.length + ' produtos</span>')
-      + mini('Nunca vendeu', brl0(semVenda.reduce((a, x) => a + x.custoEst, 0)), '<span>' + semVenda.length + ' produtos com estoque</span>')
-      + mini('Para pedir', String(E.L.filter(x => x.sugestao > 0).length), '<span>produtos abaixo da cobertura</span>')
-      + mini('Prazo da fábrica', N(C.leadTime) + ' dias', '<span>cobertura alvo +' + N(C.coberturaAlvo) + '</span>')
+      + mini('Custo em estoque', brl0(E.custoTotal), '<span>' + E.L.reduce((a, x) => a + Math.max(0, x.est), 0) + ' peças</span>', '', 'data-estf="estoque"')
+      + mini('GMROI (90 dias)', E.gmroi == null ? '—' : nbr(E.gmroi, 2), '<span>margem por real parado</span>', '', 'data-sheet="gmroi"')
+      + mini('Parado > 60 dias', brl0(parado.reduce((a, x) => a + x.custoEst, 0)), '<span>' + parado.length + ' produtos</span>', '', 'data-estf="parado"')
+      + mini('Nunca vendeu', brl0(semVenda.reduce((a, x) => a + x.custoEst, 0)), '<span>' + semVenda.length + ' produtos com estoque</span>', '', 'data-estf="nunca"')
+      + mini('Para pedir', String(E.L.filter(x => x.sugestao > 0).length), '<span>produtos abaixo da cobertura</span>', '', 'data-estf="comprar"')
+      + mini('Prazo da fábrica', N(C.leadTime) + ' dias', '<span>cobertura alvo +' + N(C.coberturaAlvo) + ' · ajustar</span>', '', 'data-page="config"')
       + '</div><div class="bento">';
     h += '<article class="tile glass c4" style="align-self:start;position:sticky;top:96px"><div class="th">' + ic('layers', 'ic') + '<h3>ABC × regularidade</h3></div>' + matriz(E)
-      + '<div class="seg" style="margin-top:14px">' + [['', 'Todos'], ['comprar', 'Para pedir'], ['parado', 'Parados']].map(x => '<button data-estf="' + x[0] + '" class="' + (S.estF === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>'
-      + (S.estF && !['comprar', 'parado'].includes(S.estF) ? '<p class="note">Filtro: <b>' + S.estF + '</b> · ' + esc(B.estoque(D).L.find(x => (x.abc + (x.xyz === '–' ? 'Z' : x.xyz)) === S.estF) ? '' : '') + '<a href="#" data-estf="" style="text-decoration:underline">limpar</a></p>' : '')
+      + '<div class="seg" style="margin-top:14px">' + [['', 'Todos'], ['comprar', 'Pedir'], ['parado', 'Parados'], ['nunca', 'Sem venda']].map(x => '<button data-estf="' + x[0] + '" class="' + (S.estF === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>'
       + '<p class="note">Ação por quadrante: AX/AY nunca deixar faltar · AZ manter pouco e repor rápido · B repor no ritmo · CZ sob encomenda ou queima.</p></article>';
-    h += '<article class="tile glass c8"><div class="th">' + ic('estoque', 'ic') + '<h3>Produtos</h3><span class="sp"></span><input id="estq" value="' + esc(S.estQ) + '" placeholder="Filtrar…" style="padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--line-2);outline:none;font-size:13px;width:160px"></div>'
+    const FT = { estoque: ['Tudo que está no estoque', 'ordenado pelo custo parado em cada produto'], parado: ['Parados há mais de 60 dias', 'têm estoque e a última venda foi há mais de 60 dias. Bom candidato a promoção, kit ou vitrine'], nunca: ['Nunca venderam', 'têm estoque mas nenhuma venda registrada no sistema desde que ele começou a ser usado (outubro). Pode ser mostruário, sobra de pedido ou cadastro duplicado: vale conferir'], comprar: ['Para pedir à fábrica', 'o estoque mais o que está a caminho não cobre o prazo da fábrica + ' + N(C.coberturaAlvo) + ' dias no ritmo dos últimos 90 dias'] };
+    const ft = FT[S.estF] || (S.estF ? ['Quadrante ' + S.estF, ({ A: 'trazem 80% da margem', B: 'margem intermediária', C: 'pouca margem' })[S.estF[0]] + ' · ' + ({ X: 'vendem todo mês', Y: 'vendem com variação', Z: 'vendem de vez em quando' })[S.estF[1]]] : null);
+    h += '<article class="tile glass c8" id="prodtbl" style="scroll-margin-top:90px">' + (ft ? '<div class="note" style="margin:0 0 16px;display:flex;gap:12px;align-items:flex-start"><div style="flex:1"><b style="color:var(--tx);font-size:14px">' + esc(ft[0]) + '</b> · ' + L.length + ' produto' + (L.length === 1 ? '' : 's') + ' · ' + brl(L.reduce((a, x) => a + Math.max(0, x.custoEst), 0)) + ' de custo<br>' + esc(ft[1]) + '.</div><button class="chip" data-estf="">limpar ✕</button></div>' : '') + '<div class="th">' + ic('estoque', 'ic') + '<h3>Produtos</h3><span class="sp"></span><input id="estq" value="' + esc(S.estQ) + '" placeholder="Filtrar…" style="padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:var(--line-2);outline:none;font-size:13px;width:160px"></div>'
       + '<div style="overflow:auto"><table class="tb"><tr><th>Produto</th><th>Classe</th><th class="n">Tem</th><th class="n">90 dias</th><th class="n">Margem 90d</th><th class="n">Cobre</th><th class="n">Sem venda</th><th class="n">Pedir</th></tr>'
       + L.map(x => '<tr class="click" data-prod="' + esc(x.id) + '"><td><b>' + esc(x.nome) + '</b><div class="m">' + esc(x.med || B.grupoCat(x.cat)) + '</div></td><td><span class="q ' + x.abc + '">' + x.quad + '</span></td><td class="n num">' + x.est + '</td><td class="n num">' + x.q90 + '</td><td class="n num">' + brl0(x.marg90) + '</td><td class="n num">' + (x.est <= 0 ? '—' : x.cobertura === Infinity ? '∞' : Math.round(x.cobertura) + ' d') + '</td><td class="n num">' + (x.diasSem == null ? '—' : x.diasSem + ' d') + '</td><td class="n num">' + (x.sugestao ? '<b>' + x.sugestao + '</b>' : '') + '</td></tr>').join('')
       + '</table></div>' + (L.length ? '' : '<p class="empty">Nenhum produto neste filtro.</p>') + '</article></div>';
@@ -340,11 +346,70 @@
     openSheet(sheetVendas(tc(nome), P.length + ' compra' + (P.length > 1 ? 's' : '') + ' · total ' + brl(P.reduce((a, g) => a + g.fat, 0)), P));
   }
 
+  function sheetAttach() {
+    const V = B.vendasMes(S.D, S.ym), a = B.attach(S.D, V), aP = B.attach(S.D, B.vendasMes(S.D, B.prevYM(S.ym))), C = B.cfg(S.D);
+    const P = B.pedidos(S.D, C, V).filter(g => g.cats.has('colchao') || g.cats.has('conj')), sem = P.filter(g => !g.cats.has('base'));
+    const row = (k, x, y) => kv(k, (x == null ? '—' : pct(x)) + (y != null && x != null ? ' <small style="color:var(--tx3);font-weight:500">(' + pct(y) + ' no mês anterior)</small>' : ''));
+    return '<h2>Venda casada</h2><div class="sub">' + mesNome(S.ym) + ' · das ' + a.n + ' vendas com colchão, quantas levaram também…</div><div class="blk">'
+      + row('Base', a.base, aP.base) + row('Travesseiro', a.travesseiro, aP.travesseiro) + row('Protetor', a.protetor, aP.protetor) + row('Cabeceira', a.cabeceira, aP.cabeceira) + '</div>'
+      + (sem.length ? '<div class="blk"><h4>Levaram colchão sem base</h4></div>' + sheetVendas('', '', sem).replace(/^<h2><\/h2><div class="sub"><\/div>/, '') : '')
+      + '<p class="note">Cada ponto a mais de protetor e travesseiro junto com o colchão é margem quase sem custo de atendimento.</p>';
+  }
+  function sheetGmroi() {
+    const E = B.estoque(S.D);
+    return '<h2>GMROI</h2><div class="sub">quanto de margem cada real parado no estoque trouxe em ' + E.dias + ' dias</div><div class="blk">'
+      + kv('Margem de contribuição em ' + E.dias + ' dias', brl(E.margTotal)) + kv('÷ Custo do estoque hoje', brl(E.custoTotal)) + kv('<b>= GMROI</b>', E.gmroi == null ? '—' : nbr(E.gmroi, 2)) + '</div>'
+      + '<p class="note">' + (E.gmroi == null ? '' : 'Cada R$ 1,00 de mercadoria parada trouxe R$ ' + nbr(E.gmroi, 2) + ' de margem em ' + E.dias + ' dias. ') + 'Sobe quando o estoque gira mais rápido ou quando a margem cresce; cai quando a mercadoria encalha. Os parados e os que nunca venderam puxam esse número para baixo.</p>'
+      + '<div style="display:flex;gap:8px;margin-top:12px"><button class="chip" data-estf="parado">Ver parados</button><button class="chip" data-estf="nunca">Ver os que nunca venderam</button></div>';
+  }
+
+  /* ---------- CONFIGURAÇÕES ---------- */
+  const CFG_CAMPOS = [
+    ['Preços de venda', 'tabela', [['tabela', 'Multiplicador da tabela', '×', 'custo × este número = preço de tabela'], ['cartao', 'Multiplicador do cartão', '×', 'preço no cartão'], ['avista', 'Multiplicador à vista', '×', 'preço à vista / Pix']]],
+    ['Impostos e comissão', 'contas', [['impostos', 'Imposto sobre o faturamento', '%', 'Simples Nacional'], ['impDesde', 'Cobrar imposto a partir de', 'mês', 'formato AAAA-MM'], ['comissao', 'Comissão de venda', '%', '']]],
+    ['Split Ortobom', 'split', [['splitFabrica', 'Parte da fábrica no Split', '%', 'vira crédito para pedidos']]],
+    ['Estoque e compras', 'estoque', [['leadTime', 'Prazo de entrega da fábrica', 'dias', 'usado na sugestão de compra'], ['coberturaAlvo', 'Folga de estoque desejada', 'dias', 'além do prazo da fábrica']]],
+    ['Calendário', 'calendar', [['feriados', 'Feriados municipais', 'lista', 'dia/mês separados por vírgula (ex.: 20/01, 08/12) · a loja não abre nesses dias']]]
+  ];
+  function pageConfig() {
+    const C = B.cfg(S.D), t = temaAtual(), ed = !!S.cfgEdit;
+    const val = k => k === 'feriados' ? (C.feriados || []).map(x => /^\d{2}-\d{2}$/.test(x) ? x.slice(3) + '/' + x.slice(0, 2) : x).join(', ') : (C[k] == null ? '' : String(C[k]).replace('.', ','));
+    const inp = (k, u) => '<input class="cfi" data-k="' + k + '" value="' + esc(val(k)) + '"' + (ed ? '' : ' disabled') + ' inputmode="' + (u === 'mês' || u === 'lista' ? 'text' : 'decimal') + '">';
+    let h = '<section class="hello"><div><h2>Configurações</h2><p>Tudo que muda o jeito do sistema calcular, num lugar só.</p></div>'
+      + (ed ? '<div style="display:flex;gap:8px"><button class="chip" data-cfgcancel style="padding:9px 14px">Cancelar</button><button class="pbtn" data-cfgsave>Salvar</button></div>' : '<button class="pbtn" data-cfgedit>' + ic('edit') + 'Editar</button>') + '</section><div class="bento">';
+    h += '<article class="tile glass c6"><div class="th">' + ic('moon', 'ic') + '<h3>Aparência</h3><span class="sp chip">só neste aparelho</span></div>'
+      + '<div class="cfr"><div><b>Tema</b><span>Auto acompanha o modo claro/escuro do aparelho</span></div><div class="seg" style="min-width:230px">' + [['auto', 'Auto'], ['dark', 'Obsidiana'], ['light', 'Porcelana']].map(x => '<button data-tema="' + x[0] + '" class="' + (t === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div>'
+      + '<div class="cfr"><div><b>Número de abertura do Pulso</b><span>o que aparece grande ao abrir</span></div><div class="seg" style="min-width:230px">' + [['lucro', 'Lucro'], ['fat', 'Faturamento']].map(x => '<button data-hero="' + x[0] + '" class="' + (S.hero === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div></div></article>';
+    CFG_CAMPOS.forEach(g => { h += '<article class="tile glass c6"><div class="th">' + ic(g[1], 'ic') + '<h3>' + g[0] + '</h3>' + (ed ? '' : '<span class="sp chip">' + ic('lock', '').replace('<svg ', '<svg style="width:11px;height:11px;vertical-align:-1px;margin-right:4px" ') + 'travado</span>') + '</div>'
+      + g[2].map(f => '<div class="cfr"><div><b>' + f[1] + '</b><span>' + esc(f[3]) + '</span></div><label class="cfu">' + inp(f[0], f[2]) + '<i>' + (f[2] === 'lista' || f[2] === 'mês' ? '' : f[2]) + '</i></label></div>').join('') + '</article>'; });
+    h += '<article class="tile glass c12"><div class="th">' + ic('grid', 'ic') + '<h3>Mais ajustes no sistema atual</h3></div><div class="mods">'
+      + [['user', 'Perfil e senha', 'perfil'], ['grid', 'Ordem do menu', 'perfil'], ['layers', 'Quadros do resumo', 'resumo'], ['card', 'Maquininhas e taxas', 'perfil'], ['tabela', 'Dados da loja e logo', 'perfil'], ['receipt', 'Custos diversos', 'diversos']].map(m => '<a class="mod" href="' + V1 + '#' + m[2] + '">' + ic(m[0]) + '<b>' + m[1] + '</b><span>abrir</span></a>').join('') + '</div></article>';
+    return h + '</div>';
+  }
+  async function salvaConfig() {
+    const novo = {}; let erro = '';
+    document.querySelectorAll('.cfi').forEach(i => { const k = i.dataset.k, v = i.value.trim();
+      if (k === 'feriados') { novo.feriados = v ? v.split(/[,;\s]+/).filter(Boolean).map(x => { const m = x.match(/^(\d{1,2})[\/-](\d{1,2})$/); return m ? B.mm2(m[2]) + '-' + B.mm2(m[1]) : x; }) : []; return; }
+      if (k === 'impDesde') { if (v && !/^\d{4}-\d{2}$/.test(v)) erro = 'Mês do imposto no formato AAAA-MM (ex.: 2026-11).'; novo[k] = v; return; }
+      if (v === '') return; const n = Number(v.replace(/\./g, '').replace(',', '.')); if (!isFinite(n) || n < 0) { erro = 'Valor inválido em “' + i.closest('.cfr').querySelector('b').textContent + '”.'; return; } novo[k] = n; });
+    if (erro) return toast(erro, true);
+    // feriados digitados como DD-MM viram MM-DD (formato que o sistema usa)
+    if (novo.feriados) novo.feriados = novo.feriados.map(x => /^\d{2}-\d{2}$/.test(x) ? x : x);
+    let atual = Object.assign({}, S.D.cfg.find(x => x.id === 'params') || {});
+    if (sb) { const { data, error } = await sb.from('docs').select('data').eq('colecao', 'cfg').eq('id', 'params').maybeSingle(); if (error) return toast('Não consegui ler a configuração atual.', true); if (data) atual = Object.assign({}, data.data); }
+    delete atual.id; const obj = Object.assign(atual, novo);
+    if (sb) { const { error } = await sb.from('docs').upsert({ colecao: 'cfg', id: 'params', data: obj, updated_at: new Date().toISOString(), updated_by: S.user && S.user.email }); if (error) return toast('Não salvou: ' + error.message, true); }
+    const i = S.D.cfg.findIndex(x => x.id === 'params'), o = Object.assign({}, obj, { id: 'params' }); if (i >= 0) S.D.cfg[i] = o; else S.D.cfg.push(o);
+    S.cfgEdit = false; render(); toast('Configurações salvas. Valem também no sistema atual.');
+  }
+  function toast(msg, bad) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); } t.className = 'glass' + (bad ? ' bad' : ''); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3800); }
+
   /* ---------- BUSCA (⌘K) ---------- */
   let CMD = [], cmdSel = 0;
   function cmdItems() {
     const it = [{ g: 'Telas', ic: 'pulso', t: 'Pulso', run: () => go('pulso') }, { g: 'Telas', ic: 'estoque', t: 'Estoque inteligente', run: () => go('estoque') }];
     MODS.forEach(m => it.push({ g: 'Sistema atual', ic: m[0], t: m[1], s: 'abrir', run: () => location.href = V1 + '#' + m[2] }));
+    it.push({ g: 'Telas', ic: 'gear', t: 'Configurações', run: () => go('config') });
     it.push({ g: 'Ações', ic: 'plus', t: 'Nova venda', s: 'sistema atual', run: () => location.href = V1 + '#vendas' });
     [['auto', 'Tema: acompanhar o aparelho'], ['dark', 'Tema: Obsidiana (escuro)'], ['light', 'Tema: Porcelana (claro)']].forEach(x => it.push({ g: 'Ações', ic: 'moon', t: x[1], run: () => aplicaTema(x[0]) }));
     S.D.produtos.forEach(p => it.push({ g: 'Produtos', ic: 'estoque', t: tc(p.nome) + ' ' + B.medP(p), s: B.grupoCat(p.cat), run: () => sheetProd(p.id) }));
@@ -366,7 +431,7 @@
 
   /* ---------- eventos ---------- */
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-tema],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
+    const t = e.target.closest('[data-cfgedit],[data-cfgcancel],[data-cfgsave],[data-tema],[data-sair],[data-mes],[data-hero],[data-cmd],[data-ci],[data-close],#scrim,[data-sheet],[data-go],[data-forma],[data-prod],[data-quad],[data-page-go],[data-page],[data-estf]');
     if (!t) return; const D = t.dataset;
     if (D.tema) return aplicaTema(D.tema);
     if ('sair' in D) { sb.auth.signOut().then(() => location.reload()); return; }
@@ -375,13 +440,19 @@
     if ('cmd' in D) { e.preventDefault(); return openCmd(); }
     if (D.ci != null) return runCmd(+D.ci);
     if ('close' in D || t.id === 'scrim') { closeSheet(); closeCmd(); return; }
-    if (D.quad) { e.stopPropagation(); S.estF = D.quad; return go('estoque') || render(); }
+    if (D.quad) { e.stopPropagation(); S.estF = D.quad; S.scrollTo = '#prodtbl'; if (S.page !== 'estoque') { S.page = 'estoque'; location.hash = 'estoque'; } return render(); }
     if (D.prod) return sheetProd(D.prod);
-    if (D.estf != null) { e.preventDefault(); S.estF = D.estf; return render(); }
+    if (D.estf != null) { e.preventDefault(); closeSheet(); S.estF = D.estf; if (S.page !== 'estoque') { S.page = 'estoque'; location.hash = 'estoque'; } if (D.estf) S.scrollTo = '#prodtbl'; return render(); }
     if (D.page) { e.preventDefault(); return go(D.page); }
     if (D.pageGo) return go(D.pageGo);
     if (D.sheet === 'pe') return openSheet(sheetPE());
     if (D.sheet === 'dre') return openSheet(sheetDRE());
+    if (D.sheet === 'vendascb') { const C = B.cfg(S.D), P = B.pedidos(S.D, C, B.vendasMes(S.D, S.ym).filter(v => B.ehCB(B.catDe(S.D, v)))); return openSheet(sheetVendas('Colchões e bases', mesNome(S.ym) + ' · ' + P.length + ' vendas · ticket ' + brl(P.length ? P.reduce((a, g) => a + g.fat, 0) / P.length : 0) + ' · só os itens de colchão e base', P)); }
+    if (D.sheet === 'attach') return openSheet(sheetAttach());
+    if (D.sheet === 'gmroi') return openSheet(sheetGmroi());
+    if (D.cfgedit != null) { S.cfgEdit = true; return render(); }
+    if (D.cfgcancel != null) { S.cfgEdit = false; return render(); }
+    if (D.cfgsave != null) return salvaConfig();
     if (D.sheet === 'alertas') { const A = B.pulso(S.D, S.ym); return openSheet('<h2>O que mudou</h2><div class="sub">' + mesNome(S.ym) + ' · ordenado pelo impacto em reais</div><div class="alerts">' + A.map(a => '<div class="al ' + a.t + '" data-go="' + esc(a.go) + '"><div class="dot">' + ic(a.ic) + '</div><div><b>' + esc(a.tit) + '</b><span>' + esc(a.sub) + '</span></div>' + (a.imp > 1 ? '<em>' + brl0(a.imp) + '</em>' : '') + '</div>').join('') + '</div>'); }
     if (D.forma != null) { const C = B.cfg(S.D), V = B.vendasMes(S.D, S.ym), f = B.porForma(S.D, V)[+D.forma]; const P = B.pedidos(S.D, C, V).filter(g => B.formaDe(g) === f.k); return openSheet(sheetVendas(f.k, mesNome(S.ym) + ' · ' + P.length + ' vendas · margem ' + pct(f.pm), P)); }
     if (D.go) { const g = D.go; if (g.startsWith('v1:')) { location.href = V1 + '#' + g.slice(3); return; } if (g === 'pulso') return openSheet(sheetPE()); if (g === 'estoque') return go('estoque');
@@ -396,6 +467,7 @@
   document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return $('#cmd.on') ? closeCmd() : openCmd(); }
     if (e.key === 'Escape') { closeCmd(); closeSheet(); return; }
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('[role=button]')) { e.target.click(); return; }
     if ($('#cmd.on')) { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cmdSel = Math.max(0, Math.min(CMD.length - 1, cmdSel + (e.key === 'ArrowDown' ? 1 : -1))); document.querySelectorAll('#cmdl li').forEach((li, i) => li.classList.toggle('on', i === cmdSel)); const on = $('#cmdl li.on'); if (on) on.scrollIntoView({ block: 'nearest' }); } if (e.key === 'Enter') runCmd(cmdSel); }
   });
 

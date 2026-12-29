@@ -271,6 +271,26 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 @keyframes sp{to{transform:rotate(360deg)}}
 .empty{color:var(--tx3);font-size:13px;padding:10px 0}
 
+
+/* configurações */
+.cfr{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line-2)}
+.cfr:first-of-type{border-top:0}
+.cfr b{display:block;font-size:14px;font-weight:600}
+.cfr span{display:block;font-size:12px;color:var(--tx3);margin-top:2px}
+.cfu{display:flex;align-items:center;gap:6px;flex:none}
+.cfu i{font-style:normal;font-size:12px;color:var(--tx3);min-width:26px}
+.cfi{width:120px;padding:9px 11px;border-radius:11px;border:1px solid var(--line);background:var(--line-2);outline:none;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.cfi[data-k=feriados]{width:200px;text-align:left}
+.cfi:disabled{opacity:.7;border-color:transparent;background:transparent}
+.cfi:focus{border-color:var(--gold)}
+#toast{position:fixed;z-index:90;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:12px 18px;border-radius:16px;font-size:13.5px;transition:all .35s var(--ease)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.bad{color:var(--bad)}
+.mini.click{cursor:pointer;transition:transform .3s var(--ease),border-color .3s}
+.mini.click:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
+.mini.click small::after{content:" ›";color:var(--gold-tx)}
+.rail .foot .nav{margin:0 -4px}
+@media (max-width:860px){.cfr{flex-wrap:wrap}.cfi[data-k=feriados]{width:100%}.cfu{width:100%}.cfu .cfi{flex:1}#toast{bottom:100px}}
 /* barra inferior (celular) */
 .tabbar{display:none}
 @media (max-width:1180px){
@@ -324,7 +344,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 var d=m==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):m;document.documentElement.setAttribute('data-theme',d);})();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="analytics.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="analytics.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
