@@ -167,6 +167,7 @@
   const CT = 'contas-' + B.today().slice(0, 4);
   // [ícone, nome, rota do módulo, descrição, grupo]
   const MODS = [
+    ['grid', 'Resumo', 'resumo', 'Entregas, contas e vendas', ''],
     ['vendas', 'Vendas', 'vendas', 'Lançar e consultar', 'Loja'], ['tabela', 'Tabela e kits', 'tabela', 'Preços da loja', 'Loja'],
     ['user', 'Cadastro', 'cadastro', 'Produtos e custos', 'Loja'], ['package', 'Estoque e entradas', 'estoque', 'Saldo e movimentos', 'Loja'],
     ['truck', 'Assistências', 'assist', 'Trocas e garantia', 'Loja'],
@@ -182,8 +183,9 @@
   function titulo() { if (S.page === 'app') { const m = modDe(S.appR); return m ? m[1] : 'Big Colchões'; } return { estoque: 'Estoque inteligente', config: 'Configurações' }[S.page] || 'Pulso'; }
   function navLinks() {
     const nav = (id, lab, k) => '<a href="#' + id + '" class="' + (S.page === id ? 'on' : '') + '" data-page="' + id + '">' + ic(k) + lab + '</a>';
-    let h = nav('pulso', 'Pulso', 'pulso') + nav('estoque', 'Estoque inteligente', 'estoque'), g = '';
-    MODS.forEach(m => { if (m[4] !== g) { g = m[4]; h += '<div class="sec">' + g + '</div>'; } h += '<a href="#app/' + m[2] + '" data-app="' + m[2] + '" class="' + (S.page === 'app' && appBase(S.appR) === appBase(m[2]) ? 'on' : '') + '">' + ic(m[0]) + m[1] + '</a>'; });
+    const mod = m => '<a href="#app/' + m[2] + '" data-app="' + m[2] + '" class="' + (S.page === 'app' && appBase(S.appR) === appBase(m[2]) ? 'on' : '') + '">' + ic(m[0]) + m[1] + '</a>';
+    let h = nav('pulso', 'Pulso', 'pulso') + mod(MODS[0]) + nav('estoque', 'Estoque inteligente', 'estoque'), g = '';
+    MODS.slice(1).forEach(m => { if (m[4] !== g) { g = m[4]; h += '<div class="sec">' + g + '</div>'; } h += mod(m); });
     return h;
   }
   function shell(body) {
@@ -270,7 +272,7 @@
       dl = (v != null ? '<span class="chip ' + (v >= 0 ? 'ok' : 'bad') + '">' + (v >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(v)) + '</span>' : '') + '<span>contra ' + brl0(ref) + ' em ' + mesNome(ymP).split(' ')[0] + (corrente ? ' até o dia ' + ate : '') + '</span>' + (corrente && eq.pass ? '<span>· projeção <b>' + brl0(eq.proj) + '</b></span>' : '');
     }
     h += '<article class="tile glass star c8"><div class="th">' + ic('pulso', 'ic') + '<h3>' + (isL ? 'Lucro<span class="h3m"> operacional</span>' : 'Faturamento') + '<span class="h3m"> · ' + MES[+ym.slice(5, 7) - 1] + '</span></h3><div class="sp tog"><button data-hero="lucro" class="' + (isL ? 'on' : '') + '">Lucro</button><button data-hero="fat" class="' + (!isL ? 'on' : '') + '">Faturamento</button></div></div>'
-      + '<div class="big num"><span class="cur">R$</span>' + (val < 0 ? '−' : '') + ip.toLocaleString('pt-BR') + '<span class="cts">,' + String(cts).padStart(2, '0') + '</span></div>'
+      + '<div class="big num click"' + (isL ? ' data-sheet="dre"' : ' data-go="vendas"') + ' role="button" tabindex="0"><span class="cur">R$</span>' + (val < 0 ? '−' : '') + ip.toLocaleString('pt-BR') + '<span class="cts">,' + String(cts).padStart(2, '0') + '</span></div>'
       + '<div class="delta">' + dl + '</div>'
       + '<div class="area">' + areaChart(ser, serP, eq.pe, corrente ? hoje : 99) + '<div class="legend"><span><i></i>Faturamento acumulado</span><span><i class="p"></i>' + esc(MES[+ymP.slice(5, 7) - 1]) + '</span>' + (eq.pe ? '<span><i style="background:var(--tx3);height:1px"></i>Ponto de equilíbrio</span>' : '') + '</div></div></article>';
 
