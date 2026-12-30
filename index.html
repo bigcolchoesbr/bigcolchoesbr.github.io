@@ -2731,7 +2731,7 @@ function docPdf(o){
     need(HH+30);hdr();
     if(!sec.rows.length){T(sec.empty||'Nada para mostrar.',M+PAD,y-13.5,8.4,0,PC.mu);y-=21;}
     sec.rows.forEach((r,n)=>{const cells=Array.isArray(r)?r:r.cells,tone=Array.isArray(r)?null:r.tone,h=rowH(cells);
-      if(y-h<BOT){close();newPage();hdr();}
+      if(y-h-(sec.foot&&n&&n===sec.rows.length-1?21:0)<BOT){close();newPage();hdr();}
       const last=n===sec.rows.length-1&&!sec.foot;
       if(y<top-HH-0.1&&!tone)pg.push({line:1,x:M+1,x2:M+TW-1,y:r2p(y),col:PC.line2,lw:0.5});
       const st=tone==='sub'?{fill:PC.cream,bold:1,txt:PC.ink}:tone==='dark'?{fill:PC.tint,bold:1,txt:PC.gold,num:PC.gold}:tone==='hi'?{fill:PC.hiBg,bold:1,txt:PC.gold}:{};
@@ -4138,11 +4138,13 @@ async function contasPdf(){
     await baixarPdf(tablePdf({logo:lg,titulo:'Contas a pagar',sub:'Resumo do ano de '+ano,boxes:[['Receitas',brl(sum(ms,t=>t.rec.total))],['Despesas',brl(sum(ms,t=>t.desp))],['Já pago',brl(sum(ms,t=>t.pago))],['Resta em dezembro',brl(ms[11].resta)]],
       sections:[{cols:[{h:'Mês',w:83,a:'l'},{h:'Receitas',w:74,a:'r'},{h:'Despesas',w:74,a:'r'},{h:'Pago',w:74,a:'r'},{h:'Falta pagar',w:74,a:'r'},{h:'Resultado',w:70,a:'r'},{h:'Resta',w:74,a:'r'}],rows:ms.map(t=>[{t:t.m,b:1},nf2(t.rec.total),nf2(t.desp),nf2(t.pago),nf2(t.pagar),{t:nf2(t.mesRes),col:t.mesRes<0?RED:undefined},{t:nf2(t.resta),b:1,col:t.resta<0?RED:undefined}]),foot:['TOTAL',nf2(sum(ms,t=>t.rec.total)),nf2(sum(ms,t=>t.desp)),nf2(sum(ms,t=>t.pago)),nf2(sum(ms,t=>t.pagar)),nf2(sum(ms,t=>t.mesRes)),'']}]}),'contas-a-pagar-'+ano+'.pdf');return;}
   const T=ctMes(ano,mes),R=T.rec,nome=MESES[Number(mes)-1];
-  const stTxt=c=>{const v=ctVal(c,ano,mes),p=ctPg(c,ano,mes);if(v<=0&&p<=0)return '—';if(p>=v-0.005)return 'Pago';const venc=ctDia(c,mes),dia=ctVc(c,ano,mes);if(p>0)return 'Parcial';return venc&&dia<today()?'Vencida':'Pendente';};
-  const secs=[{title:'Receitas e saldo',cols:[{h:'Receita',w:373,a:'l'},{h:'Valor (R$)',w:150,a:'r'}],rows:[['Saldo de '+ctPrevNome(mes).toLowerCase(),{t:nf2(T.ant),col:T.ant<0?RED:undefined}],['Blu',nf2(R.blu)],['Ton',nf2(R.ton)],['Pag',nf2(R.pag)],['Dinheiro',nf2(R.din)]].concat(R.outros?[['Outros'+(R.adj.obs?' ('+R.adj.obs+')':''),nf2(R.outros)]]:[]),foot:['TOTAL DE RECEITAS DO MÊS',nf2(R.total)]}]
-   .concat(CT_G.map(([g,gn])=>{const rows=ctRowsM(ano,mes,g).map(c=>{const st=stTxt(c);return [{t:c.nome,b:1},ctDia(c,mes)?String(ctDia(c,mes)):'—',nf2(ctVal(c,ano,mes)),nf2(ctPg(c,ano,mes)),{t:st,badge:st==='Pago'?'ok':st==='Vencida'?'bad':st==='—'?'mu':'warn'},ctCell(c,mes).o||ctParc(c,ano,mes)||''];});
-     const dv=divConta(ano,mes);if(dv&&dv.grupo===g&&dv.n)rows.push([{t:'CUSTOS DIVERSOS ('+dv.n+')',b:1},'—',nf2(dv.v),nf2(dv.p),dv.p>=dv.v-0.005?{t:'Pago',badge:'ok'}:{t:'Parcial',badge:'warn'},'detalhes na aba Custos diversos']);
-     const s=T.g[g];return{title:gn,cols:[{h:'Conta',w:170,a:'l'},{h:'Venc.',w:38,a:'c'},{h:'Despesa (R$)',w:72,a:'r'},{h:'Pago (R$)',w:72,a:'r'},{h:'Situação',w:58,a:'c'},{h:'Obs.',w:113,a:'l'}],rows,foot:['TOTAL','',nf2(s.v),nf2(s.p),'',''],empty:'Nada lançado neste grupo.'};}));
+  /* mesma lista e mesmas regras da tela: receita sem taxa, conta no mês a que se refere, parcelas dos pedidos */
+  const tx=k=>R.auto.txs[k]>0.004?' (já sem '+brl(R.auto.txs[k])+' de taxa)':'',LI=ctLista(ano,mes),BD={pago:'ok',vencida:'bad',parcial:'warn',aberta:'warn'};
+  const secs=[{title:'Receitas e saldo',cols:[{h:'Receita',w:373,a:'l'},{h:'Valor (R$)',w:150,a:'r'}],rows:[['Sobra de '+ctPrevNome(mes).toLowerCase(),{t:nf2(T.ant),col:T.ant<0?RED:undefined}]].concat([['Blu · parte da loja','blu'],['Ton','ton'],['Pag','pag'],['Dinheiro e Pix sem maquininha','din']].filter(x=>Math.abs(R[x[1]])>0.004).map(x=>[x[0]+tx(x[1]),nf2(R[x[1]])]),R.outros?[['Outros'+(R.adj.obs?' ('+R.adj.obs+')':''),nf2(R.outros)]]:[]),foot:['RECEITAS DO MÊS, SEM A SOBRA',nf2(R.total)]}]
+   .concat(CT_G.map(([g,gn])=>{const rows=LI.filter(x=>x.g===g&&x.st!=='zero').map(x=>{const nx=x.dia&&x.dia.slice(5,7)!==mes,c=x.c,ob=x.t==='conta'?[ctParc(c,ano,mes).replace(/ · .*/,''),c.cartao?tc(c.cartao):'',String(ctCell(c,mes).o||'').replace(/^\d{1,2}\/\d{1,2}$/,'')].filter(Boolean).join(' · '):x.t==='ped'?'Parcela '+x.x.n+' de '+x.x.de+' · '+pdfT(fpCurto(x.x.fp)):nbr(x.n,0)+' gastos no mês';
+       return [{t:tc(x.nome),b:1},x.dia?(nx?dte(x.dia).slice(0,5):String(Number(x.dia.slice(8)))):'—',nf2(x.v),nf2(x.p),{t:CT_ST[x.st][0],badge:BD[x.st]||'mu'},ob];});
+     const s=T.g[g];return{title:gn,cols:[{h:'Conta',w:160,a:'l'},{h:'Venc.',w:40,a:'c'},{h:'Despesa (R$)',w:72,a:'r'},{h:'Pago (R$)',w:72,a:'r'},{h:'Situação',w:58,a:'c'},{h:'Detalhe',w:121,a:'l'}],rows,foot:['TOTAL','',nf2(s.v),nf2(s.p),'',''],empty:'Nada lançado neste grupo.'};}).filter(x=>x.rows.length))
+   .concat([{type:'totals',rows:[['Sobra de '+ctPrevNome(mes).toLowerCase(),brl(T.ant)],['Receitas',brl(R.total)],['(-) Despesas',brl(T.desp)],['Resta em '+nome.toLowerCase(),brl(T.resta)]]}]);
   await baixarPdf(tablePdf({logo:lg,titulo:'Contas a pagar',sub:nome+' de '+ano,boxes:[['Receitas',brl(R.total)],['Despesas',brl(T.desp)],['Já pago',brl(T.pago)],['Falta pagar',brl(T.pagar)],['Resta',brl(T.resta)]],sections:secs}),'contas-a-pagar-'+ano+'-'+mes+'.pdf');
   }catch(e){toast('Não consegui gerar o PDF: '+e.message,true);}
 }
