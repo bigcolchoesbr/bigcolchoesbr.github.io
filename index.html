@@ -3707,7 +3707,7 @@ function vContas(sub){
   const rcM={blu:(S.maquininhas.find(x=>x.split)||{}).id||'blu',ton:'ton',pag:'pag'},ln=(a,b,k,cl)=>'<div class="ct-r '+(cl||'')+'"'+(k||'')+'><span>'+a+'</span><b>'+b+'</b></div>',aj=k=>Number(R.adj[k])?' <small>ajuste de '+brl(R.adj[k])+'</small>':'';
   const rc=[['Blu','blu',' <small>parte da loja</small>'],['Ton','ton',''],['Pag','pag',''],['Dinheiro','din',''],['Outros','outros',R.adj.obs?' <small>'+esc(R.adj.obs)+'</small>':'']].filter(x=>Math.abs(R[x[1]])>0.004);
   h+='<aside class="ct-p"><section class="ct-bx"><header><b>Caixa de '+nm+'</b>'+(CAN?'<button type="button" class="sv-lk" data-ctrec="'+mes+'">Ajustar</button>':'')+'</header>'
-   +ln('Sobra de '+ctPrevNome(mes).toLowerCase()+(T.antManual?' <small>digitada à mão</small>':''),'<span data-ctt="ant"'+(T.ant<0?' style="color:var(--bad)"':'')+'>'+brl(T.ant)+'</span>',kx(kxResta(ano,mes)))
+   +ln('Sobra de '+ctPrevNome(mes).toLowerCase()+(T.antManual?' <small>digitada à mão</small>':ctFut(ano,mes)?' <small>previsão: ainda faltam as vendas</small>':''),'<span data-ctt="ant"'+(T.ant<0?' style="color:var(--bad)"':'')+'>'+brl(T.ant)+'</span>',kx(kxResta(ano,mes)))
    +ln('Receitas','<span data-ctt="rec">'+brl(R.total)+'</span>',kx(kxReceitas(ano,mes)))+rc.map(([n,k,x])=>ln(n+x+(k==='outros'?'':(R.auto.txs[k]>0.004?' <small>já sem '+brl(R.auto.txs[k])+' de taxa</small>':'')+aj(k)),brl(R[k]),kx(rcM[k]?kxMesF(ano,mes,{maq:rcM[k]}):kxReceitas(ano,mes)),'sb')).join('')
    +ln('Despesas','− <span data-ctt="desp2">'+brl(T.desp)+'</span>',kx(kxContas(ano,mes,'desp')))
    +ln('Resta','<span data-ctt="resta2" style="color:var(--'+(T.resta<0?'bad':'ok')+')">'+brl(T.resta)+'</span>',kx(kxResta(ano,mes)),'tt')
@@ -3720,14 +3720,17 @@ function vContas(sub){
 /* busca sem redesenhar a lista e mês escolhido sempre à vista no celular */
 function ctBusca(){const w=(F.ct.q||'').lcx().split(/\s+/).filter(Boolean);let n=0;$$('#main .ct-sc').forEach(z=>{let k=0;z.querySelectorAll('.ct-i[data-b]').forEach(r=>{const ok=w.every(x=>r.dataset.b.includes(x));r.hidden=!ok;if(ok)k++;});z.hidden=w.length>0&&!k;n+=k;});const e=$('#ct-nada');if(e)e.hidden=!w.length||n>0;}
 function aposContas(){const c=$('#main .ct-ms .chips'),o=c&&c.querySelector('.on');if(o)c.scrollLeft=o.offsetLeft-c.offsetLeft-c.clientWidth/2+o.offsetWidth/2;if(F.ct.q)ctBusca();}
+/* meses que ainda não começaram não têm vendas: somar só as contas deles daria um saldo negativo que não existe */
+const ctFut=(ano,mm)=>ano+'-'+mm>today().slice(0,7);
+const ctUlt=ano=>{const y=today().slice(0,4);return String(ano)<y?11:String(ano)>y?-1:Number(today().slice(5,7))-1;};
 function ctAno(ano){
-  const ms=MESES.map((m,i)=>ctMes(ano,mm2(i+1)));
-  const row=(n,f,o)=>{o=o||{};const an=o.anoV?o.anoV:brl(sum(ms,f));return '<tr'+(o.b?' style="background:var(--panel2)"':'')+'><td'+(o.b?'':' style="padding-left:18px"')+'>'+(o.b?'<b>'+n+'</b>':n)+'</td>'+ms.map(t=>'<td class="r">'+(o.b?'<b>':'')+brl(f(t))+(o.b?'</b>':'')+'</td>').join('')+'<td class="r"><b>'+an+'</b></td></tr>';};
+  const ul=ctUlt(ano),ms=MESES.map((m,i)=>Object.assign({fut:i>ul},ctMes(ano,mm2(i+1))));
+  const row=(n,f,o)=>{o=o||{};const an=o.anoV?o.anoV:brl(sum(ms,f));return '<tr'+(o.b?' style="background:var(--panel2)"':'')+'><td'+(o.b?'':' style="padding-left:18px"')+'>'+(o.b?'<b>'+n+'</b>':n)+'</td>'+ms.map(t=>'<td class="r">'+(o.s&&t.fut?'—':(o.b?'<b>':'')+brl(f(t))+(o.b?'</b>':''))+'</td>').join('')+'<td class="r"><b>'+an+'</b></td></tr>';};
   return '<div class="tw"><table><thead><tr><th>'+ano+'</th>'+MESES.map((m,i)=>'<th class="r"><button type="button" class="chip" data-ctm="'+mm2(i+1)+'">'+m.slice(0,3)+'</button></th>').join('')+'<th class="r">Ano</th></tr></thead><tbody>'
    +row('RECEITAS',t=>t.rec.total,{b:1})+row('Blu',t=>t.rec.blu)+row('Ton',t=>t.rec.ton)+row('Pag',t=>t.rec.pag)+row('Dinheiro',t=>t.rec.din)+row('Outros',t=>t.rec.outros)
    +CT_G.map(([g,n])=>row(n.toUpperCase(),t=>t.g[g].v,{b:1})).join('')
-   +row('TOTAL DESPESAS',t=>t.desp,{b:1})+row('Já pago',t=>t.pago)+row('Falta pagar',t=>t.pagar)+row('Saldo do mês anterior',t=>t.ant,{anoV:'—'})+row('Resultado do mês',t=>t.mesRes)+row('RESTA (acumulado)',t=>t.resta,{b:1,anoV:brl(ms[11].resta)})
-   +'</tbody></table></div><p class="note" style="margin-top:10px">Clique no nome de um mês para ver e editar as contas dele. O RESTA é acumulado: o que sobra em um mês entra como “Saldo do mês anterior” no mês seguinte.</p>';
+   +row('TOTAL DESPESAS',t=>t.desp,{b:1})+row('Já pago',t=>t.pago)+row('Falta pagar',t=>t.pagar)+row('Saldo do mês anterior',t=>t.ant,{s:1,anoV:'—'})+row('Resultado do mês',t=>t.mesRes,{s:1,anoV:ul<0?'—':brl(sum(ms.filter(t=>!t.fut),t=>t.mesRes))})+row('RESTA (acumulado)',t=>t.resta,{s:1,b:1,anoV:ul<0?'—':brl(ms[ul].resta)})
+   +'</tbody></table></div><p class="note" style="margin-top:10px">Clique no nome de um mês para ver e editar as contas dele. O RESTA é acumulado: o que sobra em um mês entra como “Saldo do mês anterior” no mês seguinte.'+(ul<11?' Os meses que ainda não começaram mostram só as contas já lançadas; o saldo deles aparece quando o mês chegar, com as vendas.':'')+'</p>';
 }
 function ctDelDlg(c){
   const ano=F.ct.ano,mm=F.ct.mes,mn=MESES[Number(mm)-1],ym=ano+'-'+mm;
@@ -4156,9 +4159,9 @@ function divForm(id){
 /* ===== PDF de Contas a pagar ===== */
 async function contasPdf(){
   try{const ano=F.ct.ano,mes=F.ct.mes,lg=await logoJpeg(),RED='0.75 0.22 0.17',GRN='0.18 0.55 0.34';
-  if(mes==='ano'){const ms=MESES.map((m,i)=>Object.assign({m},ctMes(ano,mm2(i+1))));
-    await baixarPdf(tablePdf({logo:lg,titulo:'Contas a pagar',sub:'Resumo do ano de '+ano,boxes:[['Receitas',brl(sum(ms,t=>t.rec.total))],['Despesas',brl(sum(ms,t=>t.desp))],['Já pago',brl(sum(ms,t=>t.pago))],['Resta em dezembro',brl(ms[11].resta)]],
-      sections:[{cols:[{h:'Mês',w:83,a:'l'},{h:'Receitas',w:74,a:'r'},{h:'Despesas',w:74,a:'r'},{h:'Pago',w:74,a:'r'},{h:'Falta pagar',w:74,a:'r'},{h:'Resultado',w:70,a:'r'},{h:'Resta',w:74,a:'r'}],rows:ms.map(t=>[{t:t.m,b:1},nf2(t.rec.total),nf2(t.desp),nf2(t.pago),nf2(t.pagar),{t:nf2(t.mesRes),col:t.mesRes<0?RED:undefined},{t:nf2(t.resta),b:1,col:t.resta<0?RED:undefined}]),foot:['TOTAL',nf2(sum(ms,t=>t.rec.total)),nf2(sum(ms,t=>t.desp)),nf2(sum(ms,t=>t.pago)),nf2(sum(ms,t=>t.pagar)),nf2(sum(ms,t=>t.mesRes)),'']}]}),'contas-a-pagar-'+ano+'.pdf');return;}
+  if(mes==='ano'){const ul=ctUlt(ano),ms=MESES.map((m,i)=>Object.assign({m,fut:i>ul},ctMes(ano,mm2(i+1))));
+    await baixarPdf(tablePdf({logo:lg,titulo:'Contas a pagar',sub:'Resumo do ano de '+ano,boxes:[['Receitas',brl(sum(ms,t=>t.rec.total))],['Despesas',brl(sum(ms,t=>t.desp))],['Já pago',brl(sum(ms,t=>t.pago))],['Resta em '+MESES[Math.max(ul,0)].toLowerCase(),ul<0?'-':brl(ms[ul].resta)]],
+      sections:[{cols:[{h:'Mês',w:83,a:'l'},{h:'Receitas',w:74,a:'r'},{h:'Despesas',w:74,a:'r'},{h:'Pago',w:74,a:'r'},{h:'Falta pagar',w:74,a:'r'},{h:'Resultado',w:70,a:'r'},{h:'Resta',w:74,a:'r'}],rows:ms.map(t=>[{t:t.m,b:1},nf2(t.rec.total),nf2(t.desp),nf2(t.pago),nf2(t.pagar),{t:t.fut?'-':nf2(t.mesRes),col:!t.fut&&t.mesRes<0?RED:undefined},{t:t.fut?'-':nf2(t.resta),b:1,col:!t.fut&&t.resta<0?RED:undefined}]),foot:['TOTAL',nf2(sum(ms,t=>t.rec.total)),nf2(sum(ms,t=>t.desp)),nf2(sum(ms,t=>t.pago)),nf2(sum(ms,t=>t.pagar)),nf2(sum(ms.filter(t=>!t.fut),t=>t.mesRes)),'']}]}),'contas-a-pagar-'+ano+'.pdf');return;}
   const T=ctMes(ano,mes),R=T.rec,nome=MESES[Number(mes)-1];
   /* mesma lista e mesmas regras da tela: receita sem taxa, conta no mês a que se refere, parcelas dos pedidos */
   const tx=k=>R.auto.txs[k]>0.004?' (já sem '+brl(R.auto.txs[k])+' de taxa)':'',LI=ctLista(ano,mes),BD={pago:'ok',vencida:'bad',parcial:'warn',aberta:'warn'};
