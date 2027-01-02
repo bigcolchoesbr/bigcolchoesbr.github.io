@@ -1856,7 +1856,7 @@ function vResumo(){
     +al('estoque',baixos.length?'warn':'ok',baixos.length?'!':'✓','Estoque',baixos.length?nbr(baixos.length,0)+' no mínimo':'Tudo em dia',baixos.length?baixos.slice(0,2).map(x=>esc(x.p.nome)+' '+esc(medida(x.p))+' <b>('+nbr(Number(x.e.qtd)||0,0)+')</b>').join('<br>')+(baixos.length>2?'<br>+ '+(baixos.length-2)+' outros':''):'Nenhum produto abaixo do mínimo')
     +al('vendas',pend.length?'warn':'ok',pend.length?'⏳':'✓','Entregas',pend.length?nbr(pend.length,0)+' pendente'+(pend.length>1?'s':''):'Nada pendente',pend.length?'Mais antiga: '+esc(tc(pend[0].cliente))+' ('+dte(pend[0].data)+')':'Todas as vendas entregues')
     +(()=>{const P15=S.pedidos.filter(p=>(p.pg||{}).forma==='pos15'&&!stCancel(p.status)).map(p=>({p,o:pedPag(p)})).filter(x=>!x.o.ok&&x.o.prazo).sort((a,b)=>a.o.prazo<b.o.prazo?-1:1);
-      if(P15.length){ALR.split=P15;const x=P15[0],o=x.o;return al('split',o.venc||o.dias<=3?'bad':'warn','⏱','Pós 15 dias',o.venc?'Prazo vencido':'Faltam '+brl(o.falta),'Pedido '+esc(x.p.numero)+' · prazo '+dte(o.prazo)+(o.venc?'':' · vender <b>'+brl(o.vendaNec)+'</b> na Blu')+(P15.length>1?'<br>+ '+(P15.length-1)+' outro(s)':''));}
+      if(P15.length){ALR.split=P15;const x=P15[0],o=x.o;return al('split',o.venc||o.dias<=3?'bad':'warn','⏱','Pós 15 dias',o.venc?'Prazo vencido':o.cob?'Crédito já cobre':'Faltam '+brl(o.fc),'Pedido '+esc(x.p.numero)+' · prazo '+dte(o.prazo)+(o.venc||o.cob?' · marque quando pagar':' · vender <b>'+brl(o.vendaNec)+'</b> na Blu')+(P15.length>1?'<br>+ '+(P15.length-1)+' outro(s)':''));}
       return al('pedidos',pedAb.length?'info':'ok',pedAb.length?'▤':'✓','Pedidos Ortobom',pedAb.length?nbr(pedAb.length,0)+' em aberto':'Nenhum em aberto',pedAb.length?'Total: <b>'+brl(sum(pedAb,pedTot))+'</b>':'Todos recebidos');})()
     +'</div>';
   B.prod='<div class="sec">'+wHd('Ranking de produtos','Cada medida aparece separada: o mesmo colchão em tamanhos diferentes conta como item diferente.','<div class="tools" style="display:flex;gap:8px;flex-wrap:wrap"><div class="seg" role="group" aria-label="Ordem"><button type="button" data-rk="ordem" data-v="mais" aria-pressed="'+(RK.ordem==='mais')+'">Mais vendidos</button><button type="button" data-rk="ordem" data-v="menos" aria-pressed="'+(RK.ordem==='menos')+'">Menos vendidos</button></div><div class="seg" role="group" aria-label="Métrica"><button type="button" data-rk="metrica" data-v="fat" aria-pressed="'+(RK.metrica==='fat')+'">Faturamento</button><button type="button" data-rk="metrica" data-v="qtd" aria-pressed="'+(RK.metrica==='qtd')+'">Quantidade</button><button type="button" data-rk="metrica" data-v="lucro" aria-pressed="'+(RK.metrica==='lucro')+'">Lucro</button></div></div>')+'<div id="c-prod"></div></div>';
@@ -2604,11 +2604,8 @@ async function splitAutoSync(){
     S.pedidos.forEach(P=>{const g=P.pg||{},fp=g.forma||'';if(stCancel(P.status))return;const tot=r2(pedTot(P));if(!(tot>0))return;
       if(pedBaixas(P).some(b=>!spAuto(b)))return;
       if(g.quitado){if(qSplit(g))want.set(P.id,{data:g.quitadoEm||P.data||today(),pedido:String(P.numero||'').trim(),pedidoId:P.id,valor:tot,obs:'Automático: pedido quitado com o saldo da Blu',auto:true});return;}
-      if(fp!=='split'&&fp!=='pos15')return;
-      if(fp==='split'){want.set(P.id,{data:g.quitadoEm||P.data||today(),pedido:String(P.numero||'').trim(),pedidoId:P.id,valor:tot,obs:'Automático: pedido pago com o crédito do Split',auto:true});return;}
-      /* pós 15: a Ortobom usa o crédito do Split gerado nos 15 dias depois do aceite. Quitado = sai o valor todo; antes disso, sai o crédito já gerado no prazo */
-      let v=0,dt='';if(g.aceite){const fs=(cfg().splitFabrica==null?60:cfg().splitFabrica)/100,pz=addD(g.aceite,15);v=r2(Math.min(tot,fs*sum(S.split.filter(r=>r.data>=g.aceite&&r.data<=pz),r=>Number(r.venda)||0)));dt=pz<today()?pz:today();}
-      if(v>0)want.set(P.id,{data:dt,pedido:String(P.numero||'').trim(),pedidoId:P.id,valor:v,obs:'Automático: pedido pós 15 pago com o crédito do Split',auto:true});});
+      if(fp!=='split')return; /* pós 15: só sai do saldo quando o Iago marca como pago (g.quitado, acima) */
+      if(fp==='split'){want.set(P.id,{data:g.quitadoEm||P.data||today(),pedido:String(P.numero||'').trim(),pedidoId:P.id,valor:tot,obs:'Automático: pedido pago com o crédito do Split',auto:true});}});
     const keep=new Set();
     for(const b of S.splitped.filter(spAuto)){
       const P=b.pedidoId?byId('pedidos',b.pedidoId):S.pedidos.find(x=>String(x.numero||'').trim()===String(b.pedido||'').trim());
@@ -2624,16 +2621,17 @@ async function splitAutoSync(){
 function pedPag(P){
   const g=P.pg||{},f=g.forma||'',tot=pedTot(P),hj=today(),bx=sum(pedBaixas(P),b=>Number(b.valor)||0),o={forma:f,tot,bx,parc:[],falta:0,pago:0};
   if(stCancel(P.status)){o.st='Cancelado';o.cls='non';return o;}
-  if(g.quitado){o.ok=1;o.pago=tot;o.falta=0;o.st='Quitado'+(g.quitadoEm?' em '+dte(g.quitadoEm):'');o.cls='est';o.manual=1;return o;}
+  if(g.quitado){o.ok=1;o.pago=tot;o.falta=0;o.st='Quitado'+(g.quitadoEm?' em '+dte(g.quitadoEm):'');o.cls='est';o.manual=1;if(f==='pos15'&&g.aceite)o.prazo=addD(g.aceite,15);return o;}
+  if(f==='split'&&!pedBaixas(P).some(b=>!spAuto(b))){o.ok=1;o.pago=tot;o.st='Pago com o crédito da Blu';o.cls='est';return o;} /* lançou na Blu = já usou o saldo */
   if(f==='split'){o.pago=Math.min(bx,tot);o.falta=Math.max(tot-bx,0);o.ok=o.falta<=TOL_PG;if(o.ok){o.falta=0;o.pago=tot;}o.st=o.ok?'Quitado com o crédito':'Falta baixar '+brl(o.falta)+' no Split';o.cls=o.ok?'est':'for';return o;}
-  if(f==='pos15'){
-    if(!g.aceite){o.falta=tot;o.st='Aguardando o aceite da mercadoria';o.cls='pos';return o;}
+  if(f==='pos15'){ /* nunca fica pago sozinho: vale a marcação dele, ou o uso do crédito lançado à mão */
+    const bm=sum(pedBaixas(P).filter(b=>!spAuto(b)),b=>Number(b.valor)||0);o.bx=bm;o.pago=Math.min(bm,tot);o.falta=Math.max(tot-bm,0);
+    if(tot>0&&bm>=tot-TOL_PG){o.ok=1;o.falta=0;o.pago=tot;o.st='Quitado';o.cls='est';if(g.aceite)o.prazo=addD(g.aceite,15);return o;}
+    if(!g.aceite){o.st='Aguardando o aceite da mercadoria';o.cls='pos';return o;}
     const fs=(cfg().splitFabrica==null?60:cfg().splitFabrica)/100;o.prazo=addD(g.aceite,15);o.vBlu=sum(S.split.filter(r=>r.data>=g.aceite&&r.data<=o.prazo),r=>Number(r.venda)||0);o.cred=o.vBlu*fs;
-    o.pago=Math.min(Math.max(o.cred,bx),tot);o.falta=Math.max(tot-Math.max(o.cred,bx),0);o.dias=Math.round((new Date(o.prazo)-new Date(hj))/864e5);o.diasLoja=o.prazo>=hj?lojaDias(hj,o.prazo):0;o.vendaNec=o.falta/fs;
-    if(bx>=tot-TOL_PG){o.ok=1;o.falta=0;o.st='Quitado';o.cls='est';}
-    else if(o.falta<=TOL_PG){o.falta=0;o.ok=1;o.st='Coberto pelo Split';o.cls='est';}
-    else if(hj>o.prazo){o.st='Prazo vencido: falta '+brl(o.falta);o.cls='neg';o.venc=1;}
-    else{o.st='Falta '+brl(o.falta)+' · '+(o.dias===0?'vence hoje':o.dias+' dia'+(o.dias>1?'s':''));o.cls=o.dias<=3?'neg':'for';}
+    o.fc=Math.max(tot-Math.max(o.cred,bm),0);if(o.fc<=TOL_PG){o.fc=0;o.cob=1;}o.dias=Math.round((new Date(o.prazo)-new Date(hj))/864e5);o.diasLoja=o.prazo>=hj?lojaDias(hj,o.prazo):0;o.vendaNec=o.fc/fs;
+    if(hj>o.prazo){o.venc=1;o.st='Prazo terminou em '+dte(o.prazo)+': marque quando pagar';o.cls='neg';}
+    else{const q=o.dias===0?'vence hoje':o.dias+' dia'+(o.dias>1?'s':'');o.st=(o.cob?'Crédito já cobre, falta pagar':'Falta pagar '+brl(o.falta))+' · '+q;o.cls=o.dias<=3?'neg':'for';}
     return o;}
   if(f==='duplicata'&&!g.aceite){o.falta=tot;o.st='Aguardando o aceite (vence 30 dias depois)';o.cls='pos';return o;}
   if(f){const n=(f==='pix'||f==='boleto')?1:Math.max(1,Math.round(Number(g.parc)||1)),v1=f==='duplicata'?addD(g.aceite,30):(g.venc1||((f==='pix'||f==='boleto')?P.data:addD(P.data,30)));
@@ -3090,9 +3088,9 @@ function pedidoEditor(id){
   const painel=total=>{const g=P.pg||{},f=g.forma||'',pp=pedPag(Object.assign({},P,{total:P.itens.length?total:Number(P.total)||0}));
     const cur=P.status==='Recebido'?'Entregue':(P.status==='Em andamento'||P.status==='Enviado')?'Enviado para o Wagner':P.status,L=stLista().slice();if(cur&&!L.includes(cur))L.push(cur);
     let n='';
-    if(f==='pos15')n='Você tem 15 dias depois do aceite para pagar com as vendas na Blu.'+(g.aceite?' Prazo final: <b>'+dte(addD(g.aceite,15))+'</b>.':'');
+    if(f==='pos15')n='Você tem 15 dias depois do aceite para pagar com as vendas na Blu.'+(g.aceite?' Prazo final: <b>'+dte(addD(g.aceite,15))+'</b>.':'')+' Só fica como pago quando você marcar, e aí o valor sai do saldo.';
     if(f==='duplicata')n=g.aceite?'1º vencimento: <b>'+dte(addD(g.aceite,30))+'</b>'+(g.parc>1?', e as próximas a cada 30 dias.':'.'):'Vence 30 dias depois do aceite. Sem o aceite, fica em aberto.';
-    if(f==='split')n='Ao salvar, o valor sai sozinho do saldo do Split'+(g.quitadoEm?' em '+dte(g.quitadoEm):'')+'. Se pagou só uma parte, lance o valor certo na tela Split Ortobom.';
+    if(f==='split')n='Ao salvar, o pedido já fica como pago e o valor sai sozinho do saldo da Blu'+(g.quitadoEm?' em '+dte(g.quitadoEm):'')+'. Se pagou só uma parte, lance o valor certo na tela Split Ortobom.';
     if(f==='cartao'||f==='pix'||f==='boleto')n='Não mexe no saldo do Split.';
     return '<div class="sv-rb"><div class="pe-g">'+cp('Número do pedido','<input id="pe-num" class="pe-n" inputmode="numeric" value="'+esc(P.numero)+'" placeholder="Ex.: 857137">','w2')
      +cp('Data','<input id="pe-data" type="date" value="'+esc(P.data)+'">')+cp('Nº da carga','<input id="pe-carga" value="'+esc(P.carga||'')+'" placeholder="Se tiver">')
@@ -3220,17 +3218,19 @@ function splitForm(id){
   formDlg({lock:!!id,title:id?'Editar venda Split':'Nova venda Split',fields:[{k:'data',label:'Data',type:'date',req:1},{k:'cliente',label:'Cliente',req:1},{k:'venda',label:'Valor da venda (R$)',type:'number',req:1,step:'0.01'},{k:'obs',label:'Observações',cls:'full'}],values:r,onSave:async d=>save('split',id||('s'+uid()),Object.assign({},r,{data:d.data,cliente:d.cliente.toUpperCase(),venda:d.venda,obs:d.obs}))});
 }
 function splitPos15(){
-  const L=S.pedidos.filter(p=>(p.pg||{}).forma==='pos15'&&!stCancel(p.status)).map(p=>({p,o:pedPag(p)})).filter(x=>!x.o.ok||x.o.prazo>=addD(today(),-7)).sort((a,b)=>(a.o.prazo||'9')<(b.o.prazo||'9')?-1:1);
+  const L=S.pedidos.filter(p=>(p.pg||{}).forma==='pos15'&&!stCancel(p.status)).map(p=>({p,o:pedPag(p)})).filter(x=>!x.o.ok||(x.o.prazo||'')>=addD(today(),-7)||String((x.p.pg||{}).quitadoEm||'')>=addD(today(),-7)).sort((a,b)=>(a.o.prazo||'9')<(b.o.prazo||'9')?-1:1);
   if(!L.length)return '';
   return '<h2>Pedidos pós 15 dias</h2><div class="p15g">'+L.map(({p,o})=>p15Card(p,o)).join('')+'</div>';
 }
 function p15Card(p,o){
-  const pr=o.tot?Math.min(o.pago/o.tot,1):0;
+  const bt=CAN&&(!o.ok||o.manual)?'<div style="margin-top:10px"><button type="button" class="btn '+(o.ok?'alt ':'')+'sm" data-p15p="'+esc(p.id)+'" data-on="'+(o.ok?1:0)+'" title="'+(o.ok?'Toque para voltar a não pago':'Marcar como pago')+'">'+(o.ok?'Pago ✓':'Marcar como pago')+'</button></div>':'';
+  if(o.ok)return '<div class="p15 ok"><div class="p15h"><b>Pedido '+esc(p.numero)+'</b>'+pedBadge(p)+'</div><div class="p15k"><div><span>Valor</span><b>'+brl(o.tot)+'</b></div></div>'+bt+'</div>';
+  const pr=o.tot?Math.min(Math.max(o.cred||0,o.bx||0)/o.tot,1):0;
   return '<div class="p15 '+(o.ok?'ok':o.venc||o.dias<=3?'bad':'')+'"><div class="p15h"><b>Pedido '+esc(p.numero)+'</b>'+pedBadge(p)+'</div>'
-   +(o.prazo?'<div class="p15k"><div><span>Valor</span><b>'+brl(o.tot)+'</b></div><div><span>Crédito gerado no prazo</span><b>'+brl(o.cred)+'</b></div><div><span>Falta</span><b>'+brl(o.falta)+'</b></div></div>'
+   +(o.prazo?'<div class="p15k"><div><span>Valor</span><b>'+brl(o.tot)+'</b></div><div><span>Crédito gerado no prazo</span><b>'+brl(o.cred)+'</b></div><div><span>Falta gerar</span><b>'+brl(o.fc)+'</b></div></div>'
    +'<div class="trk"><div class="fil" style="width:'+(pr*100).toFixed(1)+'%"></div></div>'
-   +'<small>Aceite '+dte((p.pg||{}).aceite)+' · prazo final <b>'+dte(o.prazo)+'</b>'+(!o.ok&&!o.venc?' · '+o.diasLoja+' dia'+(o.diasLoja===1?'':'s')+' de loja aberta · vender <b>'+brl(o.vendaNec)+'</b> na Blu ('+brl(o.vendaNec/Math.max(o.diasLoja,1))+' por dia)':'')+(o.venc?' · pague a diferença por outro meio':'')+'</small>'
-   :'<small>Informe a data do aceite no pedido (Pedidos Ortobom) para começar a contar os 15 dias.</small>')+'</div>';
+   +'<small>Aceite '+dte((p.pg||{}).aceite)+' · prazo final <b>'+dte(o.prazo)+'</b>'+(o.cob?' · o crédito já cobre o pedido':!o.venc?' · '+o.diasLoja+' dia'+(o.diasLoja===1?'':'s')+' de loja aberta · vender <b>'+brl(o.vendaNec)+'</b> na Blu ('+brl(o.vendaNec/Math.max(o.diasLoja,1))+' por dia)':'')+(o.venc&&!o.cob?' · pague a diferença por outro meio':'')+'</small>'
+   :'<small>Informe a data do aceite no pedido (Pedidos Ortobom) para começar a contar os 15 dias.</small>')+bt+'</div>';
 }
 function splitPedForm(id){
   const r=id?byId('splitped',id):{data:today(),pedido:'',valor:'',obs:''};
@@ -3588,7 +3588,7 @@ function dvdItens(ym){const a=ym.slice(0,4),mm=ym.slice(5,7),o=[];
   divMes(a,mm).forEach(x=>{const f=String(x.forma||'');o.push({orig:'div',id:x.id,ym,venc:x.data,desc:x.desc,forma:f.startsWith('💳 ')?f.slice(2).trim():/crédito/i.test(f)?'CARTÃO (sem nome) · custos diversos':'CUSTOS DIVERSOS ('+(f||'—').toUpperCase()+')',loja:'',compra:x.data,parc:'',v:Number(x.valor)||0,pago:x.pago===false?0:Number(x.valor)||0,grupo:'Custos diversos',obs:x.cat||''});});
   S.pedidos.forEach(P=>{const pp=pedPag(P),fp=(P.pg||{}).forma;if(fp==='cartao'||fp==='split')return; /* cartão: já entra nas contas dos cartões (ex.: CARTÃO IAGO); split: pago com crédito */
     pp.parc.forEach(x=>{if(String(x.dia).slice(0,7)!==ym)return;o.push({orig:'ped',id:P.id,n:x.n,ym,venc:x.dia,desc:'Pedido Ortobom '+(P.numero||''),forma:fp==='cartao'?'CARTÃO PRÓPRIO · pedidos Ortobom':up(fpCurto(fp))+' · ORTOBOM',loja:'ORTOBOM',compra:P.data||'',parc:x.de>1?x.n+'/'+x.de:'',v:Number(x.v)||0,pago:x.paga?Number(x.v)||0:0,grupo:'Pedidos Ortobom',obs:''});});
-    if(fp==='pos15'&&pp.prazo&&pp.prazo.slice(0,7)===ym&&!pp.ok)o.push({orig:'ped',id:P.id,ym,venc:pp.prazo,desc:'Pedido Ortobom '+(P.numero||'')+' (pós 15)',forma:'PÓS 15 DIAS · ORTOBOM',loja:'ORTOBOM',compra:P.data||'',parc:'',v:pp.falta,pago:0,grupo:'Pedidos Ortobom',obs:'falta cobrir com vendas na Blu'});});
+    if(fp==='pos15'&&pp.prazo&&pp.prazo.slice(0,7)===ym&&(!pp.ok||pp.manual))o.push({orig:'ped',p15:1,id:P.id,ym,venc:pp.prazo,desc:'Pedido Ortobom '+(P.numero||'')+' (pós 15)',forma:'PÓS 15 DIAS · ORTOBOM',loja:'ORTOBOM',compra:P.data||'',parc:'',v:pp.ok?pp.tot:pp.falta,pago:pp.ok?pp.tot:0,grupo:'Pedidos Ortobom',obs:pp.ok?'':pp.cob?'o crédito da Blu já cobre':'falta cobrir com vendas na Blu'});});
   return o;}
 const dvdCartao=k=>k&&k!==DVD_SEM&&!/^CUSTOS DIVERSOS|ORTOBOM|SEM NOME/.test(k);
 function dvdFaturaDlg(k,ym){const X=dvdItens(ym).filter(x=>x.forma===k&&x.orig!=='ped'),ab=X.filter(x=>x.pago<x.v-0.005),todo=!ab.length,L=todo?X:ab,lab=MESES[Number(ym.slice(5,7))-1]+' de '+ym.slice(0,4);
@@ -3619,7 +3619,7 @@ function vDividas(){const n=new Date(),f=F.dvd;if(!f.ym)f.ym=n.getFullYear()+'-'
   let h=ctTopo('div','<button class="btn alt" type="button" data-dvdm="-1" aria-label="Mês anterior">‹</button>'+sel('dvd-ym',f.ym,[['prox','Próximos 12 meses']].concat(mvO)).replace('<select ','<select class="dv-ym" aria-label="Vencimento" ')+'<button class="btn alt" type="button" data-dvdm="1" aria-label="Próximo mês">›</button>');
   h+='<div class="grid kband">'+card('Falta pagar',brl(tot-pg),nbr(L.filter(x=>st(x)!=='pago').length,0)+' em aberto',vai('apagar'))+card('Vencidas','<span'+(ven.length?' style="color:var(--bad)"':'')+'>'+brl(sum(ven,x=>x.v-x.pago))+'</span>',ven.length?nbr(ven.length,0)+(ven.length===1?' conta':' contas'):'nenhuma',vai('vencida'))+card('Já pago',brl(pg),'neste período',vai('pago'))+card('Total',brl(tot),nbr(L.length,0)+(L.length===1?' conta':' contas'),kx(()=>{F.dvd.st='';render();}))+'</div>';
   const sg=(v,t)=>'<button type="button" class="'+(f.st===v?'on':'')+'" aria-pressed="'+(f.st===v)+'"'+kx(()=>{F.dvd.st=v;render();})+'>'+t+'</button>',lin=r=>{const s0=st(r),S2=CT_ST[s0],m=[];if(r.parc)m.push('<i>Parcela '+esc(r.parc.replace('/',' de '))+'</i>');if(r.forma!==DVD_SEM)m.push(esc(r.forma));if(r.loja&&r.loja!=='ORTOBOM')m.push(esc(tc(r.loja)));if(r.compra&&r.orig!=='div')m.push('comprei em '+dte(r.compra));if(r.obs&&!/^\d{1,2}\/\d{1,2}$/.test(r.obs))m.push(esc(r.obs));
-    return '<div class="ct-i '+s0+'" data-id="'+esc(r.id)+'"'+kx(()=>{if(r.orig==='conta'){F.ct.ano=r.ym.slice(0,4);F.ct.mes=r.ym.slice(5,7);ctRowForm(r.id);}else if(r.orig==='div')divForm(r.id);else pedidoEditor(r.id);})+'>'+ctBola(r.orig,r.n?r.id+'#'+r.n:r.id,r.desc,s0,r.ym,r.v>0&&(r.orig==='div'||(r.orig==='ped'&&r.n)||(r.orig==='conta'&&(byId('contas',r.id)||{}).auto!=='frete')))+'<div class="ct-n"><b>'+esc(tc(r.desc))+'</b><small>'+m.map(x=>'<span>'+x+'</span>').join('')+'</small></div><span class="ct-d">'+(r.semDia?'':dte(r.venc).slice(0,5))+'</span><span class="ct-s '+S2[1]+'">'+S2[0]+'</span><b class="ct-v">'+brl(r.v)+(s0==='parcial'?'<small>pago '+brl(r.pago)+'</small>':'')+'</b></div>';},
+    return '<div class="ct-i '+s0+'" data-id="'+esc(r.id)+'"'+kx(()=>{if(r.orig==='conta'){F.ct.ano=r.ym.slice(0,4);F.ct.mes=r.ym.slice(5,7);ctRowForm(r.id);}else if(r.orig==='div')divForm(r.id);else pedidoEditor(r.id);})+'>'+ctBola(r.p15?'p15':r.orig,r.n?r.id+'#'+r.n:r.id,r.desc,s0,r.ym,r.v>0&&(r.orig==='div'||(r.orig==='ped'&&(r.n||r.p15))||(r.orig==='conta'&&(byId('contas',r.id)||{}).auto!=='frete')))+'<div class="ct-n"><b>'+esc(tc(r.desc))+'</b><small>'+m.map(x=>'<span>'+x+'</span>').join('')+'</small></div><span class="ct-d">'+(r.semDia?'':dte(r.venc).slice(0,5))+'</span><span class="ct-s '+S2[1]+'">'+S2[0]+'</span><b class="ct-v">'+brl(r.v)+(s0==='parcial'?'<small>pago '+brl(r.pago)+'</small>':'')+'</b></div>';},
    sec=(t,X)=>X.length?'<section class="ct-sc"><header><b>'+t+'</b><span>'+nbr(X.length,0)+(X.length===1?' conta · ':' contas · ')+'<b>'+brl(sum(X,x=>x.v))+'</b></span></header>'+X.map(lin).join('')+'</section>':'';
   h+='<div class="ct-g"><div class="ct-l"><div class="ct-fl"><div class="ct-sg">'+sg('','Todas')+sg('apagar','A pagar')+sg('vencida','Vencidas')+sg('pago','Pagas')+'</div><input id="dvd-q" class="dv-q" type="search" value="'+esc(f.q)+'" placeholder="Buscar" aria-label="Buscar por descrição ou loja"></div>'
    +'<details class="dv-f"'+(ff?' open':'')+'><summary>Filtrar por loja ou data da compra</summary><div class="bar"><label class="f">Loja'+sel('dvd-loja',f.loja,[['','Todas']].concat(lojas.map(x=>[x,x])))+'</label><label class="f">Comprado de<input type="date" id="dvd-de" value="'+esc(f.de)+'"></label><label class="f">até<input type="date" id="dvd-ate" value="'+esc(f.ate)+'"></label></div></details>'
@@ -3644,7 +3644,15 @@ function ctLista(ano,mm){const o=[],T=today(),sit=(v,p,dia)=>v<=0.004&&p<=0.004?
 /* Marcar como pago é livre (sem tocar em Editar): o círculo marca e, tocado de novo, desfaz. O resto da conta continua travado. */
 const ctBola=(tipo,id,nome,st,ym,ok)=>!CAN||!ok?'<span class="ct-k" aria-hidden="true"></span>':'<button type="button" class="ct-k" data-'+(st==='pago'?'ctunpay':'ctpay')+'="'+esc(id)+'" data-cto="'+tipo+'" data-ctym="'+ym+'" aria-label="'+(st==='pago'?'Voltar a não pago: ':'Marcar como pago: ')+esc(tc(nome))+'" title="'+(st==='pago'?'Pago. Toque para voltar a não pago':'Marcar como pago')+'"></button>';
 const CT_PARC=new Map(),CT_BUSY=new Set(); /* valor já pago em parte volta ao desfazer; evita toque duplo enquanto grava */
+/* pós 15: pergunta de onde saiu o dinheiro, para o saldo da Blu ficar certo */
+function p15Pagar(id,pagar){const P=byId('pedidos',id);if(!P||!CAN)return;
+  const gr=async pg=>{const NP=Object.assign({},P,{pg:Object.assign({},P.pg||{},pg)});delete NP.id;if(await saveLocal('pedidos',id,NP)){splitAutoSoon();toast(!pagar?'Marcado como não pago.':pg.quitSplit?'Pago. O valor saiu do saldo da Blu.':'Pago. O saldo da Blu não mudou.');}};
+  if(!pagar)return gr({quitado:false,quitadoEm:'',quitSplit:null});
+  const mn=pedBaixas(P).some(b=>!spAuto(b));
+  openDlg('<h2>Como você pagou o pedido '+esc(P.numero||'')+'?</h2><p>Valor: <b>'+brl(pedTot(P))+'</b></p>'+(mn?'<p class="note">Você já lançou à mão um uso do crédito neste pedido: esse lançamento continua valendo no saldo.</p>':'<p class="note">Se pagou uma parte com a Blu e outra por fora, lance antes a parte da Blu em Split Ortobom, “Usar crédito em um pedido”.</p>')+'<div class="foot"><button class="btn alt" type="button" data-close>Cancelar</button><button class="btn alt" type="button" id="p15-o">Pix, boleto ou outro</button><button class="btn" type="button" id="p15-b">Com o saldo da Blu</button></div>',d=>{
+    $('[data-close]',d).onclick=closeDlg;$('#p15-b',d).onclick=()=>{closeDlg();gr({quitado:true,quitadoEm:today(),quitSplit:true});};$('#p15-o',d).onclick=()=>{closeDlg();gr({quitado:true,quitadoEm:today(),quitSplit:false});};});}
 async function ctPagar(id,pagar,ym,tipo){
+  if(tipo==='p15')return p15Pagar(id,pagar);
   const k=tipo+'|'+id+'|'+ym;if(CT_BUSY.has(k))return;CT_BUSY.add(k);
   try{let ok,vp=0;
     if(tipo==='div'){const r=byId('diversos',id);if(!r)return;ok=await saveLocal('diversos',id,Object.assign({},r,{pago:pagar}));}
@@ -4475,6 +4483,7 @@ M.addEventListener('click',async e=>{
   if(D.ctnew){ctRowForm(null,D.ctnew);return;}
   if(D.ctedit){ctRowForm(D.ctedit);return;}
   if(D.ctrec){ctRecForm(D.ctrec);return;}
+  if(D.p15p){p15Pagar(D.p15p,D.on!=='1');return;}
   if(D.ctunpay||D.ctpay){await ctPagar(D.ctunpay||D.ctpay,!!D.ctpay,D.ctym||F.ct.ano+'-'+F.ct.mes,D.cto||'conta');return;}
   if(D.ctdel){const c=byId('contas',D.ctdel);if(c)ctDelDlg(c);return;}
   if(D.q!=null){const [a,b]=D.q.split('|');F.ven.de=a;F.ven.ate=b;render();return;}
